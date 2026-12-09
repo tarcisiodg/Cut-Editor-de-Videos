@@ -24,6 +24,7 @@ class EditorScreen extends StatefulWidget {
 
 class _EditorScreenState extends State<EditorScreen> {
   late final EditorController _controller;
+  int _desktopMediaTab = 0;
 
   @override
   void initState() {
@@ -147,7 +148,8 @@ class _EditorScreenState extends State<EditorScreen> {
 
   PreferredSizeWidget _buildTopBar(bool isDesktop) {
     return AppBar(
-      toolbarHeight: isDesktop ? 52 : 48,
+      toolbarHeight: isDesktop ? 56 : 50,
+      backgroundColor: CutFlowColors.bgCanvas,
       leading: IconButton(
         tooltip: 'Voltar para Início',
         icon: const Icon(Icons.arrow_back_rounded),
@@ -155,74 +157,146 @@ class _EditorScreenState extends State<EditorScreen> {
       ),
       title: ListenableBuilder(
         listenable: _controller,
-        builder: (context, _) => InkWell(
-          onTap: _renameProject,
-          borderRadius: BorderRadius.circular(6),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    _controller.project.name,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
+        builder: (context, _) => Row(
+          children: [
+            if (isDesktop) ...[
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  gradient: CutFlowColors.brandGradient,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.movie_filter_rounded, color: Colors.white, size: 17),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Flexible(
+              child: InkWell(
+                onTap: _renameProject,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: CutFlowColors.bgPanel,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: CutFlowColors.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _controller.project.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.edit_rounded, size: 13, color: CutFlowColors.textMuted),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 4),
-                const Icon(Icons.edit_rounded, size: 14, color: CutFlowColors.textMuted),
-              ],
+              ),
             ),
-          ),
+            if (isDesktop) ...[
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: CutFlowColors.accent.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: CutFlowColors.accent.withValues(alpha: 0.3)),
+                ),
+                child: Text(
+                  '${_controller.project.aspectRatio.code} • 1080p',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: CutFlowColors.accent,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
       actions: [
         if (isDesktop) ...[
           ListenableBuilder(
             listenable: _controller,
-            builder: (context, _) => Row(
-              children: [
-                IconButton(
-                  tooltip: 'Desfazer (Ctrl+Z)',
-                  onPressed: _controller.canUndo ? _controller.undo : null,
-                  icon: const Icon(Icons.undo_rounded, size: 20),
-                ),
-                IconButton(
-                  tooltip: 'Refazer (Ctrl+Y)',
-                  onPressed: _controller.canRedo ? _controller.redo : null,
-                  icon: const Icon(Icons.redo_rounded, size: 20),
-                ),
-              ],
+            builder: (context, _) => Container(
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: CutFlowColors.bgPanel,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: CutFlowColors.border),
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Desfazer (Ctrl+Z)',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _controller.canUndo ? _controller.undo : null,
+                    icon: const Icon(Icons.undo_rounded, size: 18),
+                  ),
+                  IconButton(
+                    tooltip: 'Refazer (Ctrl+Y)',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _controller.canRedo ? _controller.redo : null,
+                    icon: const Icon(Icons.redo_rounded, size: 18),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 8),
         ],
         IconButton(
-          tooltip: 'Salvar Projeto (Ctrl+S)',
+          tooltip: 'Salvar Projeto',
           onPressed: _saveProject,
           icon: const Icon(Icons.save_rounded, size: 20, color: CutFlowColors.accent),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 6),
         Padding(
           padding: const EdgeInsets.only(right: 12),
-          child: FilledButton.icon(
-            onPressed: _openExportDialog,
-            style: FilledButton.styleFrom(
-              backgroundColor: CutFlowColors.accentPrimary,
-              foregroundColor: Colors.white,
+          child: InkWell(
+            onTap: _openExportDialog,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
               padding: EdgeInsets.symmetric(
                 horizontal: isDesktop ? 16 : 12,
                 vertical: 8,
               ),
-            ),
-            icon: const Icon(Icons.file_upload_outlined, size: 17),
-            label: Text(
-              isDesktop ? 'Exportar' : 'Exportar',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              decoration: BoxDecoration(
+                gradient: CutFlowColors.brandGradient,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: CutFlowColors.accentPrimary.withValues(alpha: 0.35),
+                    blurRadius: 14,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.rocket_launch_rounded, size: 15, color: Colors.white),
+                  SizedBox(width: 6),
+                  Text(
+                    'Exportar',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -231,39 +305,86 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Widget _buildDesktopBody() {
-    return Column(
-      children: [
-        // Upper 3-panel Studio Workspace
-        Expanded(
-          flex: 6,
-          child: Row(
-            children: [
-              // Left: Media Bin, Text & Stickers
-              SizedBox(
-                width: 275,
-                child: MediaBinPanel(controller: _controller),
-              ),
-              const VerticalDivider(width: 1),
-              // Center: Live Video Preview Canvas
-              Expanded(
-                child: VideoPreviewCanvas(controller: _controller),
-              ),
-              const VerticalDivider(width: 1),
-              // Right: Properties Inspector
-              SizedBox(
-                width: 300,
-                child: InspectorPanel(controller: _controller),
-              ),
-            ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+      child: Column(
+        children: [
+          // Upper Floating Pro Studio Workspace
+          Expanded(
+            flex: 6,
+            child: Row(
+              children: [
+                // Pro Left Icon Rail
+                StudioPanel(
+                  radius: 14,
+                  child: SizedBox(
+                    width: 58,
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 10),
+                        _RailButton(
+                          icon: Icons.perm_media_rounded,
+                          label: 'Mídia',
+                          active: _desktopMediaTab == 0,
+                          onTap: () => setState(() => _desktopMediaTab = 0),
+                        ),
+                        const SizedBox(height: 6),
+                        _RailButton(
+                          icon: Icons.title_rounded,
+                          label: 'Texto',
+                          active: _desktopMediaTab == 1,
+                          onTap: () => setState(() => _desktopMediaTab = 1),
+                        ),
+                        const SizedBox(height: 6),
+                        _RailButton(
+                          icon: Icons.auto_awesome_rounded,
+                          label: 'Stickers',
+                          active: _desktopMediaTab == 2,
+                          onTap: () => setState(() => _desktopMediaTab = 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Left: Media Bin, Text & Stickers
+                SizedBox(
+                  width: 280,
+                  child: StudioPanel(
+                    child: MediaBinPanel(
+                      controller: _controller,
+                      initialTab: _desktopMediaTab,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Center: Live Video Preview Canvas
+                Expanded(
+                  child: StudioPanel(
+                    child: VideoPreviewCanvas(controller: _controller),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Right: Properties Inspector
+                SizedBox(
+                  width: 310,
+                  child: StudioPanel(
+                    child: InspectorPanel(controller: _controller),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const Divider(height: 1),
-        // Bottom: Multi-Track Timeline
-        Expanded(
-          flex: 4,
-          child: MultiTrackTimeline(controller: _controller),
-        ),
-      ],
+          const SizedBox(height: 8),
+          // Bottom: Full-width Multi-Track Timeline Card
+          Expanded(
+            flex: 4,
+            child: StudioPanel(
+              child: MultiTrackTimeline(controller: _controller),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -350,6 +471,63 @@ class _EditorScreenState extends State<EditorScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RailButton extends StatelessWidget {
+  const _RailButton({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: 46,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: active
+              ? CutFlowColors.accent.withValues(alpha: 0.14)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: active
+              ? Border.all(color: CutFlowColors.accent.withValues(alpha: 0.45))
+              : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 19,
+              color: active ? CutFlowColors.accent : CutFlowColors.textMuted,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? CutFlowColors.textPrimary : CutFlowColors.textMuted,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -27,7 +27,7 @@ IconData resolveStickerIcon(String? key) {
   }
 }
 
-class VideoPreviewCanvas extends StatelessWidget {
+class VideoPreviewCanvas extends StatefulWidget {
   const VideoPreviewCanvas({
     super.key,
     required this.controller,
@@ -38,7 +38,17 @@ class VideoPreviewCanvas extends StatelessWidget {
   final bool compact;
 
   @override
+  State<VideoPreviewCanvas> createState() => _VideoPreviewCanvasState();
+}
+
+class _VideoPreviewCanvasState extends State<VideoPreviewCanvas> {
+  bool _showGuides = false;
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final compact = widget.compact;
+
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -51,119 +61,159 @@ class VideoPreviewCanvas extends StatelessWidget {
         return Column(
           children: [
             Expanded(
-              child: Container(
-                width: double.infinity,
-                color: CutFlowColors.bgCanvas,
-                padding: EdgeInsets.all(compact ? 8 : 16),
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: project.aspectRatio.ratio,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: Colors.black,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: CutFlowColors.border),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.45),
-                                blurRadius: 24,
-                                offset: const Offset(0, 8),
+              child: CustomPaint(
+                painter: _StudioDotGridPainter(),
+                child: Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(compact ? 10 : 18),
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: project.aspectRatio.ratio,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF04060A),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: CutFlowColors.borderHighlight.withValues(alpha: 0.75),
+                                width: 1.2,
                               ),
-                            ],
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              // 1. Active video layer
-                              if (activeVideo != null)
-                                _VideoClipStage(
-                                  clip: activeVideo,
-                                  playhead: controller.playhead,
-                                )
-                              else
-                                const _EmptyStagePlaceholder(),
-
-                              // 2. Image / Sticker overlays (draggable)
-                              for (final overlay in imageClips)
-                                _DraggableOverlayLayer(
-                                  clip: overlay,
-                                  canvasSize: constraints.biggest,
-                                  isSelected: controller.selectedClipId == overlay.id,
-                                  onSelect: () => controller.selectClip(overlay.id),
-                                  onDragDelta: (dx, dy) {
-                                    controller.updateClipById(
-                                      overlay.id,
-                                      (c) => c.copyWith(
-                                        posX: (c.posX + dx).clamp(0.05, 0.95),
-                                        posY: (c.posY + dy).clamp(0.05, 0.95),
-                                      ),
-                                      recordHistory: false,
-                                    );
-                                  },
-                                  child: _StickerOverlayWidget(clip: overlay),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: CutFlowColors.accentPrimary.withValues(alpha: 0.12),
+                                  blurRadius: 34,
+                                  spreadRadius: 1,
                                 ),
-
-                              // 3. Text / Subtitle overlays (draggable + animated)
-                              for (final txt in textClips)
-                                _DraggableOverlayLayer(
-                                  clip: txt,
-                                  canvasSize: constraints.biggest,
-                                  isSelected: controller.selectedClipId == txt.id,
-                                  onSelect: () => controller.selectClip(txt.id),
-                                  onDragDelta: (dx, dy) {
-                                    controller.updateClipById(
-                                      txt.id,
-                                      (c) => c.copyWith(
-                                        posX: (c.posX + dx).clamp(0.05, 0.95),
-                                        posY: (c.posY + dy).clamp(0.05, 0.95),
-                                      ),
-                                      recordHistory: false,
-                                    );
-                                  },
-                                  child: _AnimatedTextOverlay(
-                                    clip: txt,
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.65),
+                                  blurRadius: 28,
+                                  offset: const Offset(0, 12),
+                                ),
+                              ],
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                // 1. Active video layer
+                                if (activeVideo != null)
+                                  _VideoClipStage(
+                                    clip: activeVideo,
                                     playhead: controller.playhead,
-                                    canvasHeight: constraints.maxHeight,
-                                  ),
-                                ),
+                                  )
+                                else
+                                  const _EmptyStagePlaceholder(),
 
-                              // Aspect ratio badge
-                              Positioned(
-                                top: 8,
-                                left: 8,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
+                                // 2. Image / Sticker overlays (draggable)
+                                for (final overlay in imageClips)
+                                  _DraggableOverlayLayer(
+                                    clip: overlay,
+                                    canvasSize: constraints.biggest,
+                                    isSelected: controller.selectedClipId == overlay.id,
+                                    onSelect: () => controller.selectClip(overlay.id),
+                                    onDragDelta: (dx, dy) {
+                                      controller.updateClipById(
+                                        overlay.id,
+                                        (c) => c.copyWith(
+                                          posX: (c.posX + dx).clamp(0.05, 0.95),
+                                          posY: (c.posY + dy).clamp(0.05, 0.95),
+                                        ),
+                                        recordHistory: false,
+                                      );
+                                    },
+                                    child: _StickerOverlayWidget(clip: overlay),
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.55),
-                                    borderRadius: BorderRadius.circular(6),
+
+                                // 3. Text / Subtitle overlays (draggable + animated)
+                                for (final txt in textClips)
+                                  _DraggableOverlayLayer(
+                                    clip: txt,
+                                    canvasSize: constraints.biggest,
+                                    isSelected: controller.selectedClipId == txt.id,
+                                    onSelect: () => controller.selectClip(txt.id),
+                                    onDragDelta: (dx, dy) {
+                                      controller.updateClipById(
+                                        txt.id,
+                                        (c) => c.copyWith(
+                                          posX: (c.posX + dx).clamp(0.05, 0.95),
+                                          posY: (c.posY + dy).clamp(0.05, 0.95),
+                                        ),
+                                        recordHistory: false,
+                                      );
+                                    },
+                                    child: _AnimatedTextOverlay(
+                                      clip: txt,
+                                      playhead: controller.playhead,
+                                      canvasHeight: constraints.maxHeight,
+                                    ),
                                   ),
-                                  child: Text(
-                                    project.aspectRatio.code,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: CutFlowColors.accent,
+
+                                // Optional Rule-of-Thirds Safe Guide Overlay
+                                if (_showGuides)
+                                  IgnorePointer(
+                                    child: CustomPaint(painter: _RuleOfThirdsPainter()),
+                                  ),
+
+                                // Aspect ratio glass badge
+                                Positioned(
+                                  top: 10,
+                                  left: 10,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.58),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: CutFlowColors.accent.withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: controller.isPlaying
+                                                ? CutFlowColors.success
+                                                : CutFlowColors.accent,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          project.aspectRatio.code,
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: CutFlowColors.textPrimary,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                              ],
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            // Transport Controls Bar
-            _TransportBar(controller: controller, compact: compact),
+            // Modern Floating Transport Controls Bar
+            _TransportBar(
+              controller: controller,
+              compact: compact,
+              showGuides: _showGuides,
+              onToggleGuides: () => setState(() => _showGuides = !_showGuides),
+            ),
           ],
         );
       },
@@ -550,36 +600,46 @@ class _TransportBar extends StatelessWidget {
   const _TransportBar({
     required this.controller,
     required this.compact,
+    required this.showGuides,
+    required this.onToggleGuides,
   });
 
   final EditorController controller;
   final bool compact;
+  final bool showGuides;
+  final VoidCallback onToggleGuides;
 
   @override
   Widget build(BuildContext context) {
     final total = controller.project.totalDuration;
     return Container(
-      height: compact ? 42 : 48,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: compact ? 44 : 52,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
       decoration: const BoxDecoration(
         color: CutFlowColors.bgPanel,
-        border: Border(
-          top: BorderSide(color: CutFlowColors.border),
-          bottom: BorderSide(color: CutFlowColors.border),
-        ),
+        border: Border(top: BorderSide(color: CutFlowColors.border)),
       ),
       child: Row(
         children: [
           Flexible(
-            child: Text(
-              compact
-                  ? formatTimecode(controller.playhead)
-                  : '${formatTimecode(controller.playhead)} / ${formatTimecode(total)}',
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 11.5,
-                color: CutFlowColors.textSecondary,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: CutFlowColors.bgCanvas,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: CutFlowColors.border),
+              ),
+              child: Text(
+                compact
+                    ? formatTimecode(controller.playhead)
+                    : '${formatTimecode(controller.playhead)}  /  ${formatTimecode(total)}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: CutFlowColors.accent,
+                ),
               ),
             ),
           ),
@@ -591,18 +651,33 @@ class _TransportBar extends StatelessWidget {
             onPressed: () => controller.seek(0),
             icon: const Icon(Icons.skip_previous_rounded),
           ),
-          IconButton(
-            tooltip: controller.isPlaying ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)',
-            iconSize: compact ? 24 : 28,
-            visualDensity: VisualDensity.compact,
-            color: CutFlowColors.accent,
-            onPressed: controller.togglePlayPause,
-            icon: Icon(
-              controller.isPlaying
-                  ? Icons.pause_circle_filled_rounded
-                  : Icons.play_circle_filled_rounded,
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: controller.togglePlayPause,
+            borderRadius: BorderRadius.circular(24),
+            child: Container(
+              width: compact ? 32 : 36,
+              height: compact ? 32 : 36,
+              decoration: BoxDecoration(
+                gradient: CutFlowColors.brandGradient,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: CutFlowColors.accent.withValues(alpha: 0.35),
+                    blurRadius: 12,
+                  ),
+                ],
+              ),
+              child: Icon(
+                controller.isPlaying
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: compact ? 20 : 22,
+              ),
             ),
           ),
+          const SizedBox(width: 4),
           IconButton(
             tooltip: 'Avançar 1s',
             iconSize: compact ? 18 : 20,
@@ -611,6 +686,17 @@ class _TransportBar extends StatelessWidget {
             icon: const Icon(Icons.forward_5_rounded),
           ),
           const Spacer(),
+          if (!compact) ...[
+            IconButton(
+              tooltip: showGuides ? 'Ocultar Grade (Terços)' : 'Mostrar Grade (Terços)',
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              color: showGuides ? CutFlowColors.accent : CutFlowColors.textMuted,
+              onPressed: onToggleGuides,
+              icon: const Icon(Icons.grid_3x3_rounded),
+            ),
+            const SizedBox(width: 6),
+          ],
           PopupMenuButton<AspectRatioPreset>(
             tooltip: 'Proporção do vídeo',
             onSelected: controller.setAspectRatio,
@@ -623,20 +709,20 @@ class _TransportBar extends StatelessWidget {
                 )
                 .toList(),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
                 color: CutFlowColors.bgElevated,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: CutFlowColors.border),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: CutFlowColors.borderHighlight),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.aspect_ratio_rounded, size: 14, color: CutFlowColors.accent),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 5),
                   Text(
                     controller.project.aspectRatio.code,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -646,4 +732,39 @@ class _TransportBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StudioDotGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..color = const Color(0xFF070A10);
+    canvas.drawRect(Offset.zero & size, bg);
+
+    final dot = Paint()..color = const Color(0xFF1A2233);
+    const spacing = 22.0;
+    for (double x = 11; x < size.width; x += spacing) {
+      for (double y = 11; y < size.height; y += spacing) {
+        canvas.drawCircle(Offset(x, y), 1.0, dot);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _RuleOfThirdsPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = Colors.white.withValues(alpha: 0.25)
+      ..strokeWidth = 0.8;
+    canvas.drawLine(Offset(size.width / 3, 0), Offset(size.width / 3, size.height), p);
+    canvas.drawLine(Offset(size.width * 2 / 3, 0), Offset(size.width * 2 / 3, size.height), p);
+    canvas.drawLine(Offset(0, size.height / 3), Offset(size.width, size.height / 3), p);
+    canvas.drawLine(Offset(0, size.height * 2 / 3), Offset(size.width, size.height * 2 / 3), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

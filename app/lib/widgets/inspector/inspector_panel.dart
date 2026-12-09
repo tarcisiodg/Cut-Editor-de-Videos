@@ -48,58 +48,128 @@ class _InspectorPanelState extends State<InspectorPanel>
           color: CutFlowColors.bgPanel,
           child: Column(
             children: [
+              // Modern Studio Header
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
                 alignment: Alignment.centerLeft,
                 child: Row(
                   children: [
-                    const Icon(Icons.tune_rounded, size: 16, color: CutFlowColors.accent),
+                    Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: CutFlowColors.accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.tune_rounded, size: 15, color: CutFlowColors.accent),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        clip == null ? 'Inspetor' : 'Editando: ${clip.name}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            clip == null ? 'Inspetor' : clip.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            clip == null
+                                ? 'Configurações do projeto'
+                                : '${clip.type.label} • ${clip.duration.toStringAsFixed(1)}s',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: CutFlowColors.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelColor: CutFlowColors.accent,
-                unselectedLabelColor: CutFlowColors.textSecondary,
-                indicatorColor: CutFlowColors.accent,
-                labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                tabs: const [
-                  Tab(text: 'Básico'),
-                  Tab(text: 'Cor & Filtros'),
-                  Tab(text: 'Texto'),
-                  Tab(text: 'Transições'),
-                ],
+              // Modern 4-segment pill switcher (never clips labels)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: CutFlowColors.bgCanvas,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: CutFlowColors.border),
+                  ),
+                  child: AnimatedBuilder(
+                    animation: _tabController,
+                    builder: (context, _) {
+                      const items = [
+                        (Icons.tune_rounded, 'Básico'),
+                        (Icons.palette_rounded, 'Cor'),
+                        (Icons.title_rounded, 'Texto'),
+                        (Icons.auto_awesome_motion_rounded, 'Trans.'),
+                      ];
+                      return Row(
+                        children: [
+                          for (int i = 0; i < items.length; i++)
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => _tabController.animateTo(i),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  padding: const EdgeInsets.symmetric(vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: _tabController.index == i
+                                        ? CutFlowColors.bgElevated
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: _tabController.index == i
+                                        ? Border.all(
+                                            color: CutFlowColors.accent.withValues(alpha: 0.45),
+                                          )
+                                        : null,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        items[i].$1,
+                                        size: 13,
+                                        color: _tabController.index == i
+                                            ? CutFlowColors.accent
+                                            : CutFlowColors.textMuted,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        items[i].$2,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: _tabController.index == i
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: _tabController.index == i
+                                              ? CutFlowColors.textPrimary
+                                              : CutFlowColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
               ),
               const Divider(height: 1),
               Expanded(
                 child: clip == null
-                    ? const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(20),
-                          child: Text(
-                            'Selecione um clipe na timeline ou no preview para editar suas propriedades.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: CutFlowColors.textSecondary,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ),
-                      )
+                    ? _ProjectOverviewInspector(controller: widget.controller)
                     : TabBarView(
                         controller: _tabController,
                         children: [
@@ -114,6 +184,228 @@ class _InspectorPanelState extends State<InspectorPanel>
           ),
         );
       },
+    );
+  }
+}
+
+class _ProjectOverviewInspector extends StatelessWidget {
+  const _ProjectOverviewInspector({required this.controller});
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final proj = controller.project;
+    final clipCount = proj.tracks.fold<int>(0, (sum, t) => sum + t.clips.length);
+
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: CutFlowColors.bgCard,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: CutFlowColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'PROPORÇÃO DO CANVAS',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: CutFlowColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: AspectRatioPreset.values.map((p) {
+                  final active = proj.aspectRatio == p;
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: InkWell(
+                        onTap: () => controller.setAspectRatio(p),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? CutFlowColors.accentPrimary.withValues(alpha: 0.22)
+                                : CutFlowColors.bgCanvas,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: active ? CutFlowColors.accent : CutFlowColors.border,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              p.code,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: active ? CutFlowColors.accent : CutFlowColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: CutFlowColors.bgCard,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: CutFlowColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'RESUMO DA TIMELINE',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: CutFlowColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _StatPill(label: 'Duração', value: '${proj.totalDuration.toStringAsFixed(1)}s'),
+                  const SizedBox(width: 8),
+                  _StatPill(label: 'Pistas', value: '${proj.tracks.length}'),
+                  const SizedBox(width: 8),
+                  _StatPill(label: 'Clipes', value: '$clipCount'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: CutFlowColors.bgCard,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: CutFlowColors.border),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'ATALHOS DE TECLADO',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: CutFlowColors.textMuted,
+                ),
+              ),
+              SizedBox(height: 8),
+              _ShortcutRow(keys: 'Espaço', label: 'Play / Pausar'),
+              _ShortcutRow(keys: 'S', label: 'Cortar clipe no playhead'),
+              _ShortcutRow(keys: 'Del', label: 'Excluir clipe'),
+              _ShortcutRow(keys: 'Ctrl + Z', label: 'Desfazer'),
+              _ShortcutRow(keys: 'Ctrl + Y', label: 'Refazer'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Dica: clique em qualquer clipe na timeline para editar velocidade, keyframes, chroma key, máscaras e transições.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 11.5, color: CutFlowColors.textMuted),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatPill extends StatelessWidget {
+  const _StatPill({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        decoration: BoxDecoration(
+          color: CutFlowColors.bgCanvas,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: CutFlowColors.border),
+        ),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: CutFlowColors.accent,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 10, color: CutFlowColors.textMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShortcutRow extends StatelessWidget {
+  const _ShortcutRow({required this.keys, required this.label});
+  final String keys;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: CutFlowColors.bgCanvas,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: CutFlowColors.borderHighlight),
+            ),
+            child: Text(
+              keys,
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w700,
+                color: CutFlowColors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 11.5, color: CutFlowColors.textSecondary),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

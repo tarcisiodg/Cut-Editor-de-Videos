@@ -177,114 +177,131 @@ class _MultiTrackTimelineState extends State<MultiTrackTimeline> {
                       ),
                     ),
 
-                    // Scrollable Ruler + Track Lanes + Playhead
+                    // Scrollable Ruler + Track Lanes + Playhead (always fills full viewport width)
                     Expanded(
-                      child: SingleChildScrollView(
-                        controller: _hScroll,
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: timelineWidth,
-                          child: Stack(
-                            children: [
-                              Column(
+                      child: LayoutBuilder(
+                        builder: (context, viewport) {
+                          final effectiveWidth = timelineWidth > viewport.maxWidth
+                              ? timelineWidth
+                              : viewport.maxWidth;
+                          final rulerSeconds = (effectiveWidth / pps).ceilToDouble();
+
+                          return SingleChildScrollView(
+                            controller: _hScroll,
+                            scrollDirection: Axis.horizontal,
+                            child: SizedBox(
+                              width: effectiveWidth,
+                              child: Stack(
                                 children: [
-                                  // Scrubbable time ruler
-                                  GestureDetector(
-                                    onTapDown: (d) =>
-                                        ctrl.seek(d.localPosition.dx / pps),
-                                    onHorizontalDragUpdate: (d) =>
-                                        ctrl.seek(d.localPosition.dx / pps),
-                                    child: Container(
-                                      height: 26,
-                                      width: timelineWidth,
-                                      color: CutFlowColors.bgCanvas,
-                                      child: CustomPaint(
-                                        painter: _RulerPainter(
-                                          totalSeconds: totalSecs,
-                                          pixelsPerSecond: pps,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  // Track Lanes
-                                  Expanded(
-                                    child: ListView.builder(
-                                      itemCount: tracks.length,
-                                      itemBuilder: (context, idx) {
-                                        final track = tracks[idx];
-                                        return Container(
-                                          height: trackHeight,
-                                          width: timelineWidth,
-                                          decoration: BoxDecoration(
-                                            color: track.isHidden
-                                                ? CutFlowColors.bgCanvas.withValues(alpha: 0.4)
-                                                : CutFlowColors.bgCanvas.withValues(alpha: 0.85),
-                                            border: const Border(
-                                              bottom: BorderSide(color: CutFlowColors.border),
+                                  Column(
+                                    children: [
+                                      // Scrubbable time ruler
+                                      GestureDetector(
+                                        onTapDown: (d) =>
+                                            ctrl.seek(d.localPosition.dx / pps),
+                                        onHorizontalDragUpdate: (d) =>
+                                            ctrl.seek(d.localPosition.dx / pps),
+                                        child: Container(
+                                          height: 26,
+                                          width: effectiveWidth,
+                                          color: CutFlowColors.bgCanvas,
+                                          child: CustomPaint(
+                                            painter: _RulerPainter(
+                                              totalSeconds: rulerSeconds,
+                                              pixelsPerSecond: pps,
                                             ),
                                           ),
-                                          child: Stack(
-                                            children: [
-                                              for (final clip in track.clips)
-                                                _TimelineClipTile(
-                                                  clip: clip,
-                                                  pixelsPerSecond: pps,
-                                                  trackHeight: trackHeight,
-                                                  baseColor: _trackColor(track.type),
-                                                  isSelected: ctrl.selectedClipId == clip.id,
-                                                  onSelect: () => ctrl.selectClip(clip.id),
-                                                  onMoveDelta: (dx) => ctrl.moveClip(
-                                                    clip.id,
-                                                    dx / pps,
-                                                  ),
-                                                  onTrimStartDelta: (dx) => ctrl.trimClipStart(
-                                                    clip.id,
-                                                    dx / pps,
-                                                  ),
-                                                  onTrimEndDelta: (dx) => ctrl.trimClipEnd(
-                                                    clip.id,
-                                                    dx / pps,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              // Playhead line
-                              Positioned(
-                                left: (ctrl.playhead * pps).clamp(0.0, timelineWidth - 2),
-                                top: 0,
-                                bottom: 0,
-                                child: IgnorePointer(
-                                  child: Column(
-                                    children: [
-                                      Container(
-                                        width: 12,
-                                        height: 12,
-                                        transform: Matrix4.translationValues(-5, 0, 0),
-                                        decoration: const BoxDecoration(
-                                          color: CutFlowColors.accent,
-                                          shape: BoxShape.circle,
                                         ),
                                       ),
+                                      // Track Lanes
                                       Expanded(
-                                        child: Container(
-                                          width: 2,
-                                          color: CutFlowColors.accent,
+                                        child: ListView.builder(
+                                          itemCount: tracks.length,
+                                          itemBuilder: (context, idx) {
+                                            final track = tracks[idx];
+                                            return Container(
+                                              height: trackHeight,
+                                              width: effectiveWidth,
+                                              decoration: BoxDecoration(
+                                                color: track.isHidden
+                                                    ? CutFlowColors.bgCanvas.withValues(alpha: 0.4)
+                                                    : (idx.isEven
+                                                        ? CutFlowColors.bgCanvas.withValues(alpha: 0.92)
+                                                        : CutFlowColors.bgPanel.withValues(alpha: 0.65)),
+                                                border: const Border(
+                                                  bottom: BorderSide(color: CutFlowColors.border),
+                                                ),
+                                              ),
+                                              child: Stack(
+                                                children: [
+                                                  for (final clip in track.clips)
+                                                    _TimelineClipTile(
+                                                      clip: clip,
+                                                      pixelsPerSecond: pps,
+                                                      trackHeight: trackHeight,
+                                                      baseColor: _trackColor(track.type),
+                                                      isSelected: ctrl.selectedClipId == clip.id,
+                                                      onSelect: () => ctrl.selectClip(clip.id),
+                                                      onMoveDelta: (dx) => ctrl.moveClip(
+                                                        clip.id,
+                                                        dx / pps,
+                                                      ),
+                                                      onTrimStartDelta: (dx) => ctrl.trimClipStart(
+                                                        clip.id,
+                                                        dx / pps,
+                                                      ),
+                                                      onTrimEndDelta: (dx) => ctrl.trimClipEnd(
+                                                        clip.id,
+                                                        dx / pps,
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                            );
+                                          },
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
+
+                                  // Glowing Cyan Playhead line
+                                  Positioned(
+                                    left: (ctrl.playhead * pps).clamp(0.0, effectiveWidth - 2),
+                                    top: 0,
+                                    bottom: 0,
+                                    child: IgnorePointer(
+                                      child: Column(
+                                        children: [
+                                          Container(
+                                            width: 12,
+                                            height: 12,
+                                            transform: Matrix4.translationValues(-5, 0, 0),
+                                            decoration: BoxDecoration(
+                                              color: CutFlowColors.accent,
+                                              shape: BoxShape.circle,
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: CutFlowColors.accent.withValues(alpha: 0.65),
+                                                  blurRadius: 8,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: Container(
+                                              width: 2,
+                                              color: CutFlowColors.accent,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ],

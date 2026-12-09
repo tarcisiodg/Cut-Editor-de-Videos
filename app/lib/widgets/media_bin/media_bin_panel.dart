@@ -37,6 +37,14 @@ class _MediaBinPanelState extends State<MediaBinPanel>
   }
 
   @override
+  void didUpdateWidget(covariant MediaBinPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      _tabController.animateTo(widget.initialTab.clamp(0, 2));
+    }
+  }
+
+  @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
@@ -225,115 +233,267 @@ class _MediaBinPanelState extends State<MediaBinPanel>
           color: CutFlowColors.bgPanel,
           child: Column(
             children: [
-              TabBar(
-                controller: _tabController,
-                labelColor: CutFlowColors.accent,
-                unselectedLabelColor: CutFlowColors.textSecondary,
-                indicatorColor: CutFlowColors.accent,
-                labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                tabs: const [
-                  Tab(text: 'Mídia'),
-                  Tab(text: 'Texto'),
-                  Tab(text: 'Stickers'),
-                ],
+              // Modern Segmented Pill Bar
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: CutFlowColors.bgCanvas,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: CutFlowColors.border),
+                  ),
+                  child: AnimatedBuilder(
+                    animation: _tabController,
+                    builder: (context, _) {
+                      const tabs = [
+                        (Icons.perm_media_rounded, 'Mídia'),
+                        (Icons.title_rounded, 'Texto'),
+                        (Icons.auto_awesome_rounded, 'Stickers'),
+                      ];
+                      return Row(
+                        children: [
+                          for (int i = 0; i < tabs.length; i++)
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => _tabController.animateTo(i),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                                  decoration: BoxDecoration(
+                                    color: _tabController.index == i
+                                        ? CutFlowColors.bgElevated
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: _tabController.index == i
+                                        ? Border.all(
+                                            color: CutFlowColors.accent.withValues(alpha: 0.45),
+                                          )
+                                        : null,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        tabs[i].$1,
+                                        size: 13,
+                                        color: _tabController.index == i
+                                            ? CutFlowColors.accent
+                                            : CutFlowColors.textMuted,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        tabs[i].$2,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: _tabController.index == i
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: _tabController.index == i
+                                              ? CutFlowColors.textPrimary
+                                              : CutFlowColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
               ),
               const Divider(height: 1),
               Expanded(
                 child: TabBarView(
                   controller: _tabController,
                   children: [
-                    // 1. Media Library Tab
+                    // 1. Media Library Tab (2-column visual studio grid)
                     Column(
                       children: [
                         Padding(
                           padding: const EdgeInsets.all(10),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: _uploading ? null : _handleImportMedia,
-                              icon: _uploading
-                                  ? const SizedBox(
-                                      width: 15,
-                                      height: 15,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Icon(Icons.add_to_photos_rounded, size: 17),
-                              label: Text(_uploading ? 'Analisando...' : 'Importar Mídia'),
+                          child: InkWell(
+                            onTap: _uploading ? null : _handleImportMedia,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    CutFlowColors.accentPrimary.withValues(alpha: 0.18),
+                                    CutFlowColors.accent.withValues(alpha: 0.12),
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: CutFlowColors.accent.withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _uploading
+                                      ? const SizedBox(
+                                          width: 15,
+                                          height: 15,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: CutFlowColors.accent,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.cloud_upload_rounded,
+                                          size: 18,
+                                          color: CutFlowColors.accent,
+                                        ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _uploading ? 'Analisando mídia...' : 'Importar Mídia',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: CutFlowColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                         Expanded(
-                          child: ListView.separated(
+                          child: GridView.builder(
                             padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
+                              childAspectRatio: 1.05,
+                            ),
                             itemCount: mediaBin.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: 8),
                             itemBuilder: (context, index) {
                               final item = mediaBin[index];
                               final color = parseHexColor(item.demoColor);
+                              final darker = HSLColor.fromColor(color)
+                                  .withLightness(0.18)
+                                  .toColor();
                               return InkWell(
                                 onTap: () {
                                   widget.controller.addMediaToTimeline(item);
                                   widget.onItemAdded?.call();
                                 },
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(11),
                                 child: Container(
-                                  padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
                                     color: CutFlowColors.bgCard,
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: BorderRadius.circular(11),
                                     border: Border.all(color: CutFlowColors.border),
                                   ),
-                                  child: Row(
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: [
-                                      Container(
-                                        width: 44,
-                                        height: 36,
-                                        decoration: BoxDecoration(
-                                          color: color.withValues(alpha: 0.28),
-                                          borderRadius: BorderRadius.circular(7),
-                                          border: Border.all(color: color),
-                                        ),
-                                        child: Icon(
-                                          item.type == TrackType.audio
-                                              ? Icons.audiotrack_rounded
-                                              : item.type == TrackType.image
-                                                  ? Icons.image_rounded
-                                                  : Icons.videocam_rounded,
-                                          size: 18,
-                                          color: color,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
+                                      // Visual Thumbnail Area
                                       Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              item.name,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w600,
-                                              ),
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [color.withValues(alpha: 0.78), darker],
                                             ),
-                                            Text(
-                                              '${item.duration.toStringAsFixed(1)}s • ${item.subtitle}',
-                                              style: const TextStyle(
-                                                fontSize: 10.5,
-                                                color: CutFlowColors.textSecondary,
+                                          ),
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              if (item.thumbnailUrl != null)
+                                                Image.network(
+                                                  item.thumbnailUrl!,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, _, _) =>
+                                                      const SizedBox.shrink(),
+                                                ),
+                                              Center(
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(7),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black.withValues(alpha: 0.35),
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: Icon(
+                                                    item.type == TrackType.audio
+                                                        ? Icons.graphic_eq_rounded
+                                                        : item.type == TrackType.image
+                                                            ? Icons.image_rounded
+                                                            : Icons.play_arrow_rounded,
+                                                    size: 18,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                              // Duration badge
+                                              Positioned(
+                                                right: 5,
+                                                bottom: 5,
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 5,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black.withValues(alpha: 0.68),
+                                                    borderRadius: BorderRadius.circular(5),
+                                                  ),
+                                                  child: Text(
+                                                    '${item.duration.toStringAsFixed(1)}s',
+                                                    style: const TextStyle(
+                                                      fontSize: 9.5,
+                                                      fontFamily: 'monospace',
+                                                      fontWeight: FontWeight.w700,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              // Add (+) corner badge
+                                              Positioned(
+                                                top: 5,
+                                                right: 5,
+                                                child: Container(
+                                                  width: 20,
+                                                  height: 20,
+                                                  decoration: BoxDecoration(
+                                                    color: CutFlowColors.accent.withValues(alpha: 0.9),
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: const Icon(
+                                                    Icons.add_rounded,
+                                                    size: 14,
+                                                    color: Color(0xFF041016),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
-                                      const Icon(
-                                        Icons.add_circle_outline_rounded,
-                                        size: 19,
-                                        color: CutFlowColors.accent,
+                                      // Title Footer
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(7, 5, 7, 6),
+                                        child: Text(
+                                          item.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
