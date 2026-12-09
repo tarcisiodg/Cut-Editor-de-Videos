@@ -1,0 +1,11 @@
+# Dependencies & Build outputs
+server/node_modules/
+server/storage/
+dist/
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+*.log
+.DS_Store
+Thumbs.db

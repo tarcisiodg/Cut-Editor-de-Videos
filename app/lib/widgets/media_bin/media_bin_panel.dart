@@ -1,0 +1,541 @@
+import 'package:flutter/material.dart';
+import '../../app/theme.dart';
+import '../../models/editor_models.dart';
+import '../../services/render_api_client.dart';
+import '../../state/editor_controller.dart';
+import '../preview/video_preview_canvas.dart';
+
+class MediaBinPanel extends StatefulWidget {
+  const MediaBinPanel({
+    super.key,
+    required this.controller,
+    this.initialTab = 0,
+    this.onItemAdded,
+  });
+
+  final EditorController controller;
+  final int initialTab;
+  final VoidCallback? onItemAdded;
+
+  @override
+  State<MediaBinPanel> createState() => _MediaBinPanelState();
+}
+
+class _MediaBinPanelState extends State<MediaBinPanel>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  bool _uploading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: widget.initialTab.clamp(0, 2),
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleImportMedia() async {
+    final api = RenderApiClient();
+    if (api.supportsWebFilePicker) {
+      setState(() => _uploading = true);
+      try {
+        final uploaded = await api.pickAndUploadWebMedia();
+        if (!mounted) return;
+        if (uploaded != null) {
+          widget.controller.addUploadedMedia(uploaded);
+          widget.onItemAdded?.call();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Mídia "${uploaded.originalName}" analisada (${uploaded.duration.toStringAsFixed(1)}s)!',
+              ),
+            ),
+          );
+          return;
+        }
+      } finally {
+        if (mounted) setState(() => _uploading = false);
+      }
+      return;
+    }
+    await _showImportLocalDialog();
+  }
+
+  Future<void> _showAutoCaptionsDialog() async {
+    final scriptCtrl = TextEditingController(
+      text: 'Bem-vindo ao CutFlow Studio!\nEdite vídeos no celular e no desktop.\nExporte em 4K com FFmpeg nativo.',
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: CutFlowColors.bgPanel,
+        title: const Text('Legendas Automáticas (Sincronizadas)', style: TextStyle(fontSize: 16)),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Cole o roteiro ou falas abaixo. Cada frase será dividida em legendas sincronizadas na timeline a partir do playhead.',
+                style: TextStyle(fontSize: 12, color: CutFlowColors.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: scriptCtrl,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  hintText: 'Digite ou cole seu roteiro aqui...',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.subtitles_rounded, size: 16),
+            label: const Text('Gerar Legendas'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && scriptCtrl.text.trim().isNotEmpty) {
+      final count = widget.controller.generateAutoCaptions(scriptCtrl.text);
+      widget.onItemAdded?.call();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$count legendas sincronizadas adicionadas na timeline!')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showImportLocalDialog() async {
+    final pathCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    TrackType selectedType = TrackType.video;
+    double duration = 5.0;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          backgroundColor: CutFlowColors.bgPanel,
+          title: const Text('Importar Mídia Local', style: TextStyle(fontSize: 16)),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome do clipe',
+                    hintText: 'Ex: Viagem Praia.mp4',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: pathCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Caminho do arquivo (MP4, PNG, MP3...)',
+                    hintText: r'C:\Videos\clip.mp4',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('Tipo de Pista', style: TextStyle(fontSize: 12, color: CutFlowColors.textSecondary)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [TrackType.video, TrackType.image, TrackType.audio].map((t) {
+                    return ChoiceChip(
+                      label: Text(t.label),
+                      selected: selectedType == t,
+                      onSelected: (_) => setState(() => selectedType = t),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Text('Duração inicial:', style: TextStyle(fontSize: 12)),
+                    const Spacer(),
+                    Text('${duration.toStringAsFixed(1)}s', style: const TextStyle(color: CutFlowColors.accent)),
+                  ],
+                ),
+                Slider(
+                  value: duration,
+                  min: 1.0,
+                  max: 30.0,
+                  onChanged: (v) => setState(() => duration = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Importar'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed == true) {
+      final path = pathCtrl.text.trim();
+      final name = nameCtrl.text.trim().isNotEmpty
+          ? nameCtrl.text.trim()
+          : (path.isNotEmpty ? path.split(RegExp(r'[/\\]')).last : 'Mídia Local');
+      widget.controller.importLocalMedia(
+        name: name,
+        localPath: path,
+        type: selectedType,
+        duration: duration,
+      );
+      widget.onItemAdded?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final mediaBin = widget.controller.project.mediaBin;
+        return Container(
+          color: CutFlowColors.bgPanel,
+          child: Column(
+            children: [
+              TabBar(
+                controller: _tabController,
+                labelColor: CutFlowColors.accent,
+                unselectedLabelColor: CutFlowColors.textSecondary,
+                indicatorColor: CutFlowColors.accent,
+                labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                tabs: const [
+                  Tab(text: 'Mídia'),
+                  Tab(text: 'Texto'),
+                  Tab(text: 'Stickers'),
+                ],
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    // 1. Media Library Tab
+                    Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _uploading ? null : _handleImportMedia,
+                              icon: _uploading
+                                  ? const SizedBox(
+                                      width: 15,
+                                      height: 15,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.add_to_photos_rounded, size: 17),
+                              label: Text(_uploading ? 'Analisando...' : 'Importar Mídia'),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                            itemCount: mediaBin.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final item = mediaBin[index];
+                              final color = parseHexColor(item.demoColor);
+                              return InkWell(
+                                onTap: () {
+                                  widget.controller.addMediaToTimeline(item);
+                                  widget.onItemAdded?.call();
+                                },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: CutFlowColors.bgCard,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: CutFlowColors.border),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 44,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: color.withValues(alpha: 0.28),
+                                          borderRadius: BorderRadius.circular(7),
+                                          border: Border.all(color: color),
+                                        ),
+                                        child: Icon(
+                                          item.type == TrackType.audio
+                                              ? Icons.audiotrack_rounded
+                                              : item.type == TrackType.image
+                                                  ? Icons.image_rounded
+                                                  : Icons.videocam_rounded,
+                                          size: 18,
+                                          color: color,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            Text(
+                                              '${item.duration.toStringAsFixed(1)}s • ${item.subtitle}',
+                                              style: const TextStyle(
+                                                fontSize: 10.5,
+                                                color: CutFlowColors.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.add_circle_outline_rounded,
+                                        size: 19,
+                                        color: CutFlowColors.accent,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    // 2. Text Presets Tab
+                    ListView(
+                      padding: const EdgeInsets.all(10),
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: _showAutoCaptionsDialog,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: CutFlowColors.trackText,
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+                            label: const Text('Gerar Legendas Automáticas'),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _TextTemplateCard(
+                          title: 'Título Impacto',
+                          subtitle: 'Animação Pop • Centro',
+                          previewColor: '#FFFFFF',
+                          onTap: () {
+                            widget.controller.addTextClip(
+                              text: 'SEU TÍTULO AQUI',
+                              fontSize: 44,
+                              textColor: '#FFFFFF',
+                              backgroundColor: '#0B0D12',
+                              animation: TextAnimationType.pop,
+                              posY: 0.45,
+                            );
+                            widget.onItemAdded?.call();
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        _TextTemplateCard(
+                          title: 'Legenda Inferior',
+                          subtitle: 'Animação Subir • Rodapé',
+                          previewColor: '#22D3EE',
+                          onTap: () {
+                            widget.controller.addTextClip(
+                              text: 'Legenda dinâmica do vídeo',
+                              fontSize: 28,
+                              textColor: '#22D3EE',
+                              backgroundColor: '#131722',
+                              animation: TextAnimationType.slideUp,
+                              posY: 0.84,
+                            );
+                            widget.onItemAdded?.call();
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        _TextTemplateCard(
+                          title: 'Chamada Viral',
+                          subtitle: 'Amarelo Destaque • Digitação',
+                          previewColor: '#FACC15',
+                          onTap: () {
+                            widget.controller.addTextClip(
+                              text: 'INSCREVA-SE AGORA!',
+                              fontSize: 34,
+                              textColor: '#FACC15',
+                              backgroundColor: '#0B0D12',
+                              animation: TextAnimationType.typewriter,
+                              posY: 0.25,
+                            );
+                            widget.onItemAdded?.call();
+                          },
+                        ),
+                      ],
+                    ),
+
+                    // 3. Stickers Tab
+                    GridView.count(
+                      padding: const EdgeInsets.all(10),
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 1.5,
+                      children: [
+                        for (final item in const [
+                          ('Destaque', 'bolt', '#F59E0B'),
+                          ('Favorito', 'star', '#FACC15'),
+                          ('Curtir', 'heart', '#F43F5E'),
+                          ('Em Alta', 'fire', '#EA580C'),
+                          ('Música', 'music', '#10B981'),
+                          ('Verificado', 'verified', '#22D3EE'),
+                          ('Magia', 'sparkle', '#A855F7'),
+                          ('REC', 'camera', '#EF4444'),
+                        ])
+                          InkWell(
+                            onTap: () {
+                              widget.controller.addStickerClip(
+                                name: item.$1,
+                                iconKey: item.$2,
+                                colorHex: item.$3,
+                              );
+                              widget.onItemAdded?.call();
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: CutFlowColors.bgCard,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: CutFlowColors.border),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    resolveStickerIcon(item.$2),
+                                    color: parseHexColor(item.$3),
+                                    size: 24,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    item.$1,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TextTemplateCard extends StatelessWidget {
+  const _TextTemplateCard({
+    required this.title,
+    required this.subtitle,
+    required this.previewColor,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String previewColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: CutFlowColors.bgCard,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: CutFlowColors.border),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: parseHexColor(previewColor),
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: CutFlowColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.add_circle_outline_rounded, color: CutFlowColors.accent),
+          ],
+        ),
+      ),
+    );
+  }
+}

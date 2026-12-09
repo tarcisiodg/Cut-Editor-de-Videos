@@ -1,0 +1,73 @@
+name: Build & Release Windows Installer
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão da release (ex: 1.0.0)'
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $v = "${{ github.event.inputs.version }}"
+          } else {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Setup Node.js (to fetch ffmpeg-static)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install ffmpeg-static binary
+        shell: pwsh
+        run: |
+          npm install --prefix server
+          New-Item -ItemType Directory -Force -Path dist\ffmpeg | Out-Null
+          Copy-Item server\node_modules\ffmpeg-static\ffmpeg.exe dist\ffmpeg\ffmpeg.exe -Force
+
+      - name: Build Flutter Windows Release
+        shell: pwsh
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build windows --release --build-name=${{ steps.ver.outputs.version }}
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          iscc /DMyAppVersion=${{ steps.ver.outputs.version }} installer\cutflow_windows.iss
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: CutFlow Studio v${{ steps.ver.outputs.version }}
+          generate_release_notes: true
+          files: |
+            dist/CutFlowStudio-Setup-${{ steps.ver.outputs.version }}.exe
