@@ -387,6 +387,7 @@ class _VideoClipStage extends StatelessWidget {
       angle: sampled.rotation * math.pi / 180,
       child: Transform.flip(
         flipX: clip.flipHorizontal,
+        flipY: clip.flipVertical,
         child: Transform.scale(
           scale: sampled.scale * transScale,
           child: visual,
@@ -565,6 +566,12 @@ class _AnimatedTextOverlay extends StatelessWidget {
     final scaledFont = (clip.fontSize * (canvasHeight / 420)).clamp(11.0, 44.0);
     final bg = parseHexColor(clip.backgroundColor, fallback: Colors.transparent);
 
+    final textAlign = clip.textAlign == 'left'
+        ? TextAlign.left
+        : clip.textAlign == 'right'
+            ? TextAlign.right
+            : TextAlign.center;
+
     return Transform.translate(
       offset: Offset(0, offsetY),
       child: Transform.scale(
@@ -576,17 +583,29 @@ class _AnimatedTextOverlay extends StatelessWidget {
             decoration: BoxDecoration(
               color: bg == Colors.transparent ? Colors.transparent : bg.withValues(alpha: 0.75),
               borderRadius: BorderRadius.circular(8),
+              border: clip.textStroke
+                  ? Border.all(color: Colors.white.withValues(alpha: 0.75), width: 1.5)
+                  : null,
             ),
             child: Text(
               displayText,
-              textAlign: TextAlign.center,
+              textAlign: textAlign,
               style: TextStyle(
                 color: parseHexColor(clip.textColor, fallback: Colors.white),
                 fontSize: scaledFont,
-                fontWeight: FontWeight.w800,
-                shadows: const [
-                  Shadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 2)),
-                ],
+                fontWeight: clip.fontBold ? FontWeight.w800 : FontWeight.w400,
+                fontStyle: clip.fontItalic ? FontStyle.italic : FontStyle.normal,
+                letterSpacing: clip.letterSpacing,
+                shadows: clip.textStroke
+                    ? const [
+                        Shadow(color: Colors.black, blurRadius: 2, offset: Offset(-1.5, -1.5)),
+                        Shadow(color: Colors.black, blurRadius: 2, offset: Offset(1.5, -1.5)),
+                        Shadow(color: Colors.black, blurRadius: 2, offset: Offset(1.5, 1.5)),
+                        Shadow(color: Colors.black, blurRadius: 2, offset: Offset(-1.5, 1.5)),
+                      ]
+                    : const [
+                        Shadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 2)),
+                      ],
               ),
             ),
           ),
@@ -631,8 +650,8 @@ class _TransportBar extends StatelessWidget {
               ),
               child: Text(
                 compact
-                    ? formatTimecode(controller.playhead)
-                    : '${formatTimecode(controller.playhead)}  /  ${formatTimecode(total)}',
+                    ? formatTimecode(controller.playhead, scale: controller.timeScale)
+                    : '${formatTimecode(controller.playhead, scale: controller.timeScale)}  /  ${formatTimecode(total, scale: controller.timeScale)}',
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'monospace',
@@ -651,6 +670,14 @@ class _TransportBar extends StatelessWidget {
             onPressed: () => controller.seek(0),
             icon: const Icon(Icons.skip_previous_rounded),
           ),
+          if (!compact)
+            IconButton(
+              tooltip: 'Voltar ${controller.timeScale.shortLabel} (←)',
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              onPressed: () => controller.stepPlayhead(-1),
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
           const SizedBox(width: 4),
           InkWell(
             onTap: controller.togglePlayPause,
@@ -678,6 +705,14 @@ class _TransportBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
+          if (!compact)
+            IconButton(
+              tooltip: 'Avançar ${controller.timeScale.shortLabel} (→)',
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              onPressed: () => controller.stepPlayhead(1),
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
           IconButton(
             tooltip: 'Avançar 1s',
             iconSize: compact ? 18 : 20,

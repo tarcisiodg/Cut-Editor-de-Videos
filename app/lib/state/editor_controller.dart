@@ -9,9 +9,11 @@ class EditorController extends ChangeNotifier {
 
   VideoProject _project;
   String? _selectedClipId;
+  TimelineClip? _clipboard;
   double _playhead = 0.0;
   bool _isPlaying = false;
   double _pixelsPerSecond = 56.0;
+  TimeScaleUnit _timeScale = TimeScaleUnit.seconds;
   bool _magneticSnap = true;
   Timer? _playbackTimer;
 
@@ -21,9 +23,11 @@ class EditorController extends ChangeNotifier {
 
   VideoProject get project => _project;
   String? get selectedClipId => _selectedClipId;
+  bool get hasClipboard => _clipboard != null;
   double get playhead => _playhead;
   bool get isPlaying => _isPlaying;
   double get pixelsPerSecond => _pixelsPerSecond;
+  TimeScaleUnit get timeScale => _timeScale;
   bool get magneticSnap => _magneticSnap;
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
@@ -301,7 +305,194 @@ class EditorController extends ChangeNotifier {
   }
 
   void setTimelineZoom(double pxPerSec) {
-    _pixelsPerSecond = pxPerSec.clamp(24.0, 160.0);
+    _pixelsPerSecond = pxPerSec.clamp(24.0, 1400.0);
+    notifyListeners();
+  }
+
+  void setTimeScale(TimeScaleUnit unit) {
+    _timeScale = unit;
+    _pixelsPerSecond = unit.defaultPps;
+    notifyListeners();
+  }
+
+  void stepPlayhead(int direction) {
+    final delta = _timeScale.stepSeconds * direction;
+    seek(_playhead + delta);
+  }
+
+  bool copySelectedClip() {
+    final clip = selectedClip;
+    if (clip == null) return false;
+    _clipboard = clip;
+    notifyListeners();
+    return true;
+  }
+
+  bool cutSelectedClip() {
+    if (!copySelectedClip()) return false;
+    deleteSelectedClip();
+    return true;
+  }
+
+  bool pasteClipAtPlayhead({String? targetTrackId}) {
+    final source = _clipboard;
+    if (source == null) return false;
+
+    int trackIdx = targetTrackId != null
+        ? _project.tracks.indexWhere((t) => t.id == targetTrackId)
+        : -1;
+    if (trackIdx == -1 || _project.tracks[trackIdx].type != source.type) {
+      trackIdx = _project.tracks.indexWhere((t) => t.type == source.type);
+    }
+    if (trackIdx == -1) return false;
+
+    _pushUndo();
+    final pasted = source.copyWith(
+      id: generateId(),
+      startTime: _playhead,
+    );
+    final track = _project.tracks[trackIdx];
+    final updatedTracks = [..._project.tracks];
+    updatedTracks[trackIdx] = track.copyWith(clips: [...track.clips, pasted]);
+    _project = _project.copyWith(tracks: updatedTracks);
+    _selectedClipId = pasted.id;
+    notifyListeners();
+    return true;
+  }
+
+  void rippleDeleteSelectedClip() {
+    final id = _selectedClipId;
+    if (id == null) return;
+
+    for (int t = 0; t < _project.tracks.length; t++) {
+      final track = _project.tracks[t];
+      final cIdx = track.clips.indexWhere((c) => c.id == id);
+      if (cIdx == -1) continue;
+
+      _pushUndo();
+      final removed = track.clips[cIdx];
+      final shift = removed.duration;
+      final remaining = track.clips
+          .where((c) => c.id != id)
+          .map(
+            (c) => c.startTime >= removed.startTime
+                ? c.copyWith(startTime: (c.startTime - shift).clamp(0.0, 3600.0))
+                : c,
+          )
+          .toList();
+
+      final updatedTracks = [..._project.tracks];
+      updatedTracks[t] = track.copyWith(clips: remaining);
+      _project = _project.copyWith(tracks: updatedTracks);
+      _selectedClipId = null;
+      notifyListeners();
+      return;
+    }
+  }
+
+  void closeTrackGaps(String trackId) {
+    final idx = _project.tracks.indexWhere((t) => t.id == trackId);
+    if (idx == -1) return;
+    final track = _project.tracks[idx];
+    if (track.clips.isEmpty) return;
+
+    _pushUndo();
+    final sorted = [...track.clips]..sort((a, b) => a.startTime.compareTo(b.startTime));
+    double cursor = 0.0;
+    final packed = <TimelineClip>[];
+    for (final c in sorted) {
+      packed.add(c.copyWith(startTime: cursor));
+      cursor += c.duration;
+    }
+
+    final updatedTracks = [..._project.tracks];
+    updatedTracks[idx] = track.copyWith(clips: packed);
+    _project = _project.copyWith(tracks: updatedTracks);
+    notifyListeners();
+  }
+
+  bool freezeFrameAtPlayhead() {
+    final clip = selectedClip;
+    if (clip == null || clip.type != TrackType.video) return false;
+    final idx = _project.tracks.indexWhere((t) => t.clips.any((c) => c.id == clip.id));
+    if (idx == -1) return false;
+
+    _pushUndo();
+    final frozen = clip.copyWith(
+      id: generateId(),
+      name: '${clip.name} (Congelado)',
+      startTime: _playhead,
+      duration: 2.0,
+      speed: 0.25,
+      isMuted: true,
+    );
+    final track = _project.tracks[idx];
+    final updatedTracks = [..._project.tracks];
+    updatedTracks[idx] = track.copyWith(clips: [...track.clips, frozen]);
+    _project = _project.copyWith(tracks: updatedTracks);
+    _selectedClipId = frozen.id;
+    notifyListeners();
+    return true;
+  }
+
+  void toggleReverseSelectedClip() {
+    updateSelectedClip((c) => c.copyWith(isReversed: !c.isReversed));
+  }
+
+  void toggleMuteSelectedClip() {
+    updateSelectedClip((c) => c.copyWith(isMuted: !c.isMuted));
+  }
+
+  bool moveClipToTrack(String clipId, String targetTrackId) {
+    TimelineClip? moving;
+    int sourceTrackIdx = -1;
+    for (int i = 0; i < _project.tracks.length; i++) {
+      final idx = _project.tracks[i].clips.indexWhere((c) => c.id == clipId);
+      if (idx != -1) {
+        moving = _project.tracks[i].clips[idx];
+        sourceTrackIdx = i;
+        break;
+      }
+    }
+    final targetTrackIdx = _project.tracks.indexWhere((t) => t.id == targetTrackId);
+    if (moving == null ||
+        sourceTrackIdx == -1 ||
+        targetTrackIdx == -1 ||
+        sourceTrackIdx == targetTrackIdx) {
+      return false;
+    }
+    if (_project.tracks[targetTrackIdx].type != moving.type) return false;
+
+    _pushUndo();
+    final updatedTracks = [..._project.tracks];
+    updatedTracks[sourceTrackIdx] = updatedTracks[sourceTrackIdx].copyWith(
+      clips: updatedTracks[sourceTrackIdx].clips.where((c) => c.id != clipId).toList(),
+    );
+    updatedTracks[targetTrackIdx] = updatedTracks[targetTrackIdx].copyWith(
+      clips: [...updatedTracks[targetTrackIdx].clips, moving],
+    );
+    _project = _project.copyWith(tracks: updatedTracks);
+    notifyListeners();
+    return true;
+  }
+
+  void addMarkerAtPlayhead({String? label}) {
+    _pushUndo();
+    final idx = _project.markers.length + 1;
+    final marker = TimelineMarker(
+      id: generateId(),
+      time: _playhead,
+      label: label ?? 'M$idx',
+    );
+    _project = _project.copyWith(markers: [..._project.markers, marker]);
+    notifyListeners();
+  }
+
+  void removeMarker(String markerId) {
+    _pushUndo();
+    _project = _project.copyWith(
+      markers: _project.markers.where((m) => m.id != markerId).toList(),
+    );
     notifyListeners();
   }
 

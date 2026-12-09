@@ -73,6 +73,20 @@ void main() {
       final captionCount = ctrl.generateAutoCaptions('Olá mundo! Bem-vindo ao CutFlow Pro.');
       expect(captionCount, 2);
 
+      // NLE Clipboard, Ripple Delete, Markers, Milliseconds Precision
+      ctrl.setTimeScale(TimeScaleUnit.milliseconds);
+      ctrl.seek(1.0);
+      ctrl.stepPlayhead(1);
+      expect(ctrl.playhead, closeTo(1.001, 0.0001));
+      expect(formatTimecode(1.256, scale: TimeScaleUnit.milliseconds), '00:01.256');
+
+      final clipToCopy = ctrl.project.tracks.firstWhere((t) => t.type == TrackType.video).clips.first;
+      ctrl.selectClip(clipToCopy.id);
+      expect(ctrl.copySelectedClip(), isTrue);
+      expect(ctrl.pasteClipAtPlayhead(), isTrue);
+      ctrl.addMarkerAtPlayhead(label: 'Cena');
+      expect(ctrl.project.markers.length, 1);
+
       ctrl.dispose();
     });
   });

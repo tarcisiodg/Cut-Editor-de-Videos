@@ -420,12 +420,62 @@ class _BasicTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        // Exact Precision Timing (Seconds / Tenths / Milliseconds)
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: CutFlowColors.bgCard,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: CutFlowColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'TEMPO EXATO (PRECISÃO EM MILÉSIMOS)',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.7,
+                  color: CutFlowColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _PrecisionNumberBox(
+                      label: 'Início (s)',
+                      value: clip.startTime,
+                      step: controller.timeScale.stepSeconds,
+                      onChanged: (v) => controller.updateSelectedClip(
+                        (c) => c.copyWith(startTime: v.clamp(0.0, 3600.0)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PrecisionNumberBox(
+                      label: 'Duração (s)',
+                      value: clip.duration,
+                      step: controller.timeScale.stepSeconds,
+                      onChanged: (v) => controller.updateSelectedClip(
+                        (c) => c.copyWith(duration: v.clamp(0.05, 600.0)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         _SliderRow(
           label: 'Velocidade',
           valueText: '${clip.speed.toStringAsFixed(2)}x',
           value: clip.speed,
-          min: 0.25,
-          max: 4.0,
+          min: 0.1,
+          max: 8.0,
           onChanged: (v) => controller.updateSelectedClip(
             (c) => c.copyWith(speed: v),
             recordHistory: false,
@@ -436,7 +486,7 @@ class _BasicTab extends StatelessWidget {
           valueText: clip.isMuted ? 'Mudo' : '${(clip.volume * 100).round()}%',
           value: clip.volume,
           min: 0.0,
-          max: 2.0,
+          max: 3.0,
           onChanged: (v) => controller.updateSelectedClip(
             (c) => c.copyWith(volume: v, isMuted: v == 0),
             recordHistory: false,
@@ -452,7 +502,7 @@ class _BasicTab extends StatelessWidget {
         ),
         const Divider(height: 18),
         const Text(
-          'Transformação & Rotação',
+          'Transformação, Rotação & Tempo',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
@@ -461,23 +511,43 @@ class _BasicTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             OutlinedButton.icon(
               onPressed: () => controller.updateSelectedClip(
                 (c) => c.copyWith(rotation: (c.rotation + 90) % 360),
               ),
-              icon: const Icon(Icons.rotate_right_rounded, size: 16),
-              label: Text('Girar 90° (${clip.rotation}°)'),
+              icon: const Icon(Icons.rotate_right_rounded, size: 15),
+              label: Text('Girar (${clip.rotation}°)', style: const TextStyle(fontSize: 11.5)),
             ),
             FilterChip(
-              label: const Text('Espelhar H'),
+              label: const Text('Espelhar H', style: TextStyle(fontSize: 11)),
               selected: clip.flipHorizontal,
               onSelected: (v) => controller.updateSelectedClip(
                 (c) => c.copyWith(flipHorizontal: v),
               ),
             ),
+            FilterChip(
+              label: const Text('Espelhar V', style: TextStyle(fontSize: 11)),
+              selected: clip.flipVertical,
+              onSelected: (v) => controller.updateSelectedClip(
+                (c) => c.copyWith(flipVertical: v),
+              ),
+            ),
+            FilterChip(
+              label: const Text('Reverso', style: TextStyle(fontSize: 11)),
+              selected: clip.isReversed,
+              onSelected: (v) => controller.updateSelectedClip(
+                (c) => c.copyWith(isReversed: v),
+              ),
+            ),
+            if (clip.type == TrackType.video)
+              ActionChip(
+                avatar: const Icon(Icons.ac_unit_rounded, size: 14, color: CutFlowColors.accent),
+                label: const Text('Congelar Quadro', style: TextStyle(fontSize: 11)),
+                onPressed: controller.freezeFrameAtPlayhead,
+              ),
           ],
         ),
         const SizedBox(height: 12),
@@ -590,6 +660,28 @@ class _BasicTab extends StatelessWidget {
           max: 3.0,
           onChanged: (v) => controller.updateSelectedClip(
             (c) => c.copyWith(audioFadeOut: v),
+            recordHistory: false,
+          ),
+        ),
+        _SliderRow(
+          label: 'Equalizador — Graves',
+          valueText: '${clip.audioBass >= 0 ? '+' : ''}${clip.audioBass.toStringAsFixed(0)} dB',
+          value: clip.audioBass,
+          min: -12.0,
+          max: 12.0,
+          onChanged: (v) => controller.updateSelectedClip(
+            (c) => c.copyWith(audioBass: v),
+            recordHistory: false,
+          ),
+        ),
+        _SliderRow(
+          label: 'Equalizador — Agudos',
+          valueText: '${clip.audioTreble >= 0 ? '+' : ''}${clip.audioTreble.toStringAsFixed(0)} dB',
+          value: clip.audioTreble,
+          min: -12.0,
+          max: 12.0,
+          onChanged: (v) => controller.updateSelectedClip(
+            (c) => c.copyWith(audioTreble: v),
             recordHistory: false,
           ),
         ),
@@ -921,6 +1013,58 @@ class _TextTab extends StatelessWidget {
             recordHistory: false,
           ),
         ),
+        _SliderRow(
+          label: 'Espaçamento de Letras',
+          valueText: '${clip.letterSpacing.toStringAsFixed(1)} px',
+          value: clip.letterSpacing,
+          min: -2.0,
+          max: 12.0,
+          onChanged: (v) => controller.updateSelectedClip(
+            (c) => c.copyWith(letterSpacing: v),
+            recordHistory: false,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            FilterChip(
+              label: const Text('Negrito', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              selected: clip.fontBold,
+              onSelected: (v) => controller.updateSelectedClip((c) => c.copyWith(fontBold: v)),
+            ),
+            FilterChip(
+              label: const Text('Itálico', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
+              selected: clip.fontItalic,
+              onSelected: (v) => controller.updateSelectedClip((c) => c.copyWith(fontItalic: v)),
+            ),
+            FilterChip(
+              label: const Text('Contorno', style: TextStyle(fontSize: 11)),
+              selected: clip.textStroke,
+              onSelected: (v) => controller.updateSelectedClip((c) => c.copyWith(textStroke: v)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            const Text('Alinhamento', style: TextStyle(fontSize: 12, color: CutFlowColors.textSecondary)),
+            const Spacer(),
+            for (final align in [
+              ('left', Icons.format_align_left_rounded),
+              ('center', Icons.format_align_center_rounded),
+              ('right', Icons.format_align_right_rounded),
+            ])
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                color: clip.textAlign == align.$1 ? CutFlowColors.accent : CutFlowColors.textMuted,
+                onPressed: () => controller.updateSelectedClip((c) => c.copyWith(textAlign: align.$1)),
+                icon: Icon(align.$2),
+              ),
+          ],
+        ),
         const SizedBox(height: 8),
         const Text('Cor do Texto', style: TextStyle(fontSize: 12, color: CutFlowColors.textSecondary)),
         const SizedBox(height: 6),
@@ -1059,6 +1203,63 @@ class _TransitionTab extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PrecisionNumberBox extends StatelessWidget {
+  const _PrecisionNumberBox({
+    required this.label,
+    required this.value,
+    required this.step,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final double step;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      decoration: BoxDecoration(
+        color: CutFlowColors.bgCanvas,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: CutFlowColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 9.5, color: CutFlowColors.textMuted)),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              InkWell(
+                onTap: () => onChanged(value - step),
+                child: const Icon(Icons.remove_circle_outline_rounded, size: 16, color: CutFlowColors.textSecondary),
+              ),
+              Expanded(
+                child: Text(
+                  value.toStringAsFixed(3),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w700,
+                    color: CutFlowColors.accent,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () => onChanged(value + step),
+                child: const Icon(Icons.add_circle_outline_rounded, size: 16, color: CutFlowColors.accent),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

@@ -116,6 +116,8 @@ function buildRotationFilters(clip) {
   else if (rot === 180) filters.push('transpose=1,transpose=1');
   else if (rot === 270) filters.push('transpose=2');
   if (clip.flipHorizontal) filters.push('hflip');
+  if (clip.flipVertical) filters.push('vflip');
+  if (clip.isReversed) filters.push('reverse');
   return filters;
 }
 

@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../app/theme.dart';
 import '../../models/editor_models.dart';
 import '../../state/editor_controller.dart';
@@ -52,6 +54,199 @@ class _MultiTrackTimelineState extends State<MultiTrackTimeline> {
     }
   }
 
+  Future<void> _showClipContextMenu(
+    BuildContext context,
+    Offset globalPos,
+    TimelineClip clip,
+  ) async {
+    final ctrl = widget.controller;
+    ctrl.selectClip(clip.id);
+
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final selected = await showMenu<String>(
+      context: context,
+      color: CutFlowColors.bgElevated,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: CutFlowColors.borderHighlight),
+      ),
+      position: RelativeRect.fromRect(
+        globalPos & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        const PopupMenuItem(
+          value: 'copy',
+          child: _MenuRow(icon: Icons.copy_rounded, label: 'Copiar', shortcut: 'Ctrl+C'),
+        ),
+        const PopupMenuItem(
+          value: 'cut',
+          child: _MenuRow(icon: Icons.content_cut_rounded, label: 'Recortar', shortcut: 'Ctrl+X'),
+        ),
+        if (ctrl.hasClipboard)
+          const PopupMenuItem(
+            value: 'paste',
+            child: _MenuRow(icon: Icons.content_paste_rounded, label: 'Colar no Playhead', shortcut: 'Ctrl+V'),
+          ),
+        const PopupMenuItem(
+          value: 'duplicate',
+          child: _MenuRow(icon: Icons.control_point_duplicate_rounded, label: 'Duplicar', shortcut: 'Ctrl+D'),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: 'split',
+          child: _MenuRow(icon: Icons.vertical_split_rounded, label: 'Dividir no Playhead', shortcut: 'S'),
+        ),
+        PopupMenuItem(
+          value: 'mute',
+          child: _MenuRow(
+            icon: clip.isMuted ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+            label: clip.isMuted ? 'Ativar Áudio' : 'Silenciar Clipe',
+          ),
+        ),
+        if (clip.type == TrackType.video) ...[
+          const PopupMenuItem(
+            value: 'extract_audio',
+            child: _MenuRow(icon: Icons.audiotrack_rounded, label: 'Extrair Áudio'),
+          ),
+          const PopupMenuItem(
+            value: 'freeze',
+            child: _MenuRow(icon: Icons.ac_unit_rounded, label: 'Congelar Quadro (2s)'),
+          ),
+        ],
+        PopupMenuItem(
+          value: 'reverse',
+          child: _MenuRow(
+            icon: Icons.replay_rounded,
+            label: clip.isReversed ? 'Desativar Reverso' : 'Inverter (Reverso)',
+          ),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: 'delete',
+          child: _MenuRow(
+            icon: Icons.delete_outline_rounded,
+            label: 'Excluir',
+            shortcut: 'Del',
+            danger: true,
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'ripple_delete',
+          child: _MenuRow(
+            icon: Icons.delete_sweep_rounded,
+            label: 'Excluir com Ripple (Fechar Espaço)',
+            shortcut: 'Shift+Del',
+            danger: true,
+          ),
+        ),
+      ],
+    );
+
+    if (!context.mounted || selected == null) return;
+    switch (selected) {
+      case 'copy':
+        ctrl.copySelectedClip();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('"${clip.name}" copiado.'), duration: const Duration(seconds: 1)),
+        );
+        break;
+      case 'cut':
+        ctrl.cutSelectedClip();
+        break;
+      case 'paste':
+        ctrl.pasteClipAtPlayhead();
+        break;
+      case 'duplicate':
+        ctrl.duplicateSelectedClip();
+        break;
+      case 'split':
+        if (!ctrl.splitAtPlayhead()) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Posicione o playhead dentro do clipe para dividir.')),
+          );
+        }
+        break;
+      case 'mute':
+        ctrl.toggleMuteSelectedClip();
+        break;
+      case 'extract_audio':
+        ctrl.extractAudioFromSelectedVideo();
+        break;
+      case 'freeze':
+        ctrl.freezeFrameAtPlayhead();
+        break;
+      case 'reverse':
+        ctrl.toggleReverseSelectedClip();
+        break;
+      case 'delete':
+        ctrl.deleteSelectedClip();
+        break;
+      case 'ripple_delete':
+        ctrl.rippleDeleteSelectedClip();
+        break;
+    }
+  }
+
+  Future<void> _showTrackContextMenu(
+    BuildContext context,
+    Offset globalPos,
+    TimelineTrack track,
+    double clickedTime,
+  ) async {
+    final ctrl = widget.controller;
+    ctrl.seek(clickedTime);
+
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final selected = await showMenu<String>(
+      context: context,
+      color: CutFlowColors.bgElevated,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: CutFlowColors.borderHighlight),
+      ),
+      position: RelativeRect.fromRect(
+        globalPos & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        if (ctrl.hasClipboard)
+          const PopupMenuItem(
+            value: 'paste',
+            child: _MenuRow(icon: Icons.content_paste_rounded, label: 'Colar Aqui', shortcut: 'Ctrl+V'),
+          ),
+        const PopupMenuItem(
+          value: 'add_text',
+          child: _MenuRow(icon: Icons.title_rounded, label: 'Adicionar Texto Aqui'),
+        ),
+        const PopupMenuItem(
+          value: 'add_marker',
+          child: _MenuRow(icon: Icons.flag_rounded, label: 'Adicionar Marcador', shortcut: 'M'),
+        ),
+        const PopupMenuItem(
+          value: 'close_gaps',
+          child: _MenuRow(icon: Icons.compress_rounded, label: 'Remover Espaços Vazios da Pista'),
+        ),
+      ],
+    );
+
+    if (!context.mounted || selected == null) return;
+    switch (selected) {
+      case 'paste':
+        ctrl.pasteClipAtPlayhead(targetTrackId: track.id);
+        break;
+      case 'add_text':
+        ctrl.addTextClip(text: 'Novo Texto');
+        break;
+      case 'add_marker':
+        ctrl.addMarkerAtPlayhead();
+        break;
+      case 'close_gaps':
+        ctrl.closeTrackGaps(track.id);
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -69,7 +264,7 @@ class _MultiTrackTimelineState extends State<MultiTrackTimeline> {
           color: CutFlowColors.bgPanel,
           child: Column(
             children: [
-              // Timeline quick action toolbar
+              // Timeline quick action toolbar + Precision Time Scale selector
               _TimelineToolbar(controller: ctrl, compact: widget.compact),
               const Divider(height: 1),
               // Tracks + Ruler area
@@ -82,7 +277,7 @@ class _MultiTrackTimelineState extends State<MultiTrackTimeline> {
                       child: Column(
                         children: [
                           Container(
-                            height: 26,
+                            height: 28,
                             alignment: Alignment.center,
                             decoration: const BoxDecoration(
                               color: CutFlowColors.bgCanvas,
@@ -91,13 +286,13 @@ class _MultiTrackTimelineState extends State<MultiTrackTimeline> {
                                 bottom: BorderSide(color: CutFlowColors.border),
                               ),
                             ),
-                            child: const Text(
-                              'PISTAS',
-                              style: TextStyle(
-                                fontSize: 10,
+                            child: Text(
+                              'ESCALA ${ctrl.timeScale.shortLabel.toUpperCase()}',
+                              style: const TextStyle(
+                                fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
-                                color: CutFlowColors.textMuted,
-                                letterSpacing: 0.8,
+                                color: CutFlowColors.accent,
+                                letterSpacing: 0.7,
                               ),
                             ),
                           ),
@@ -177,131 +372,196 @@ class _MultiTrackTimelineState extends State<MultiTrackTimeline> {
                       ),
                     ),
 
-                    // Scrollable Ruler + Track Lanes + Playhead (always fills full viewport width)
+                    // Scrollable Ruler + Track Lanes + Playhead (supports mouse wheel zoom & pan)
                     Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, viewport) {
-                          final effectiveWidth = timelineWidth > viewport.maxWidth
-                              ? timelineWidth
-                              : viewport.maxWidth;
-                          final rulerSeconds = (effectiveWidth / pps).ceilToDouble();
+                      child: Listener(
+                        onPointerSignal: (event) {
+                          if (event is PointerScrollEvent) {
+                            final isCtrl = HardwareKeyboard.instance.isControlPressed;
+                            if (isCtrl) {
+                              final factor = event.scrollDelta.dy < 0 ? 1.2 : 0.84;
+                              ctrl.setTimelineZoom(ctrl.pixelsPerSecond * factor);
+                            } else if (_hScroll.hasClients) {
+                              final nextOffset = (_hScroll.offset + event.scrollDelta.dy)
+                                  .clamp(0.0, _hScroll.position.maxScrollExtent);
+                              _hScroll.jumpTo(nextOffset);
+                            }
+                          }
+                        },
+                        child: LayoutBuilder(
+                          builder: (context, viewport) {
+                            final effectiveWidth = timelineWidth > viewport.maxWidth
+                                ? timelineWidth
+                                : viewport.maxWidth;
+                            final rulerSeconds = (effectiveWidth / pps).ceilToDouble();
 
-                          return SingleChildScrollView(
-                            controller: _hScroll,
-                            scrollDirection: Axis.horizontal,
-                            child: SizedBox(
-                              width: effectiveWidth,
-                              child: Stack(
-                                children: [
-                                  Column(
-                                    children: [
-                                      // Scrubbable time ruler
-                                      GestureDetector(
-                                        onTapDown: (d) =>
-                                            ctrl.seek(d.localPosition.dx / pps),
-                                        onHorizontalDragUpdate: (d) =>
-                                            ctrl.seek(d.localPosition.dx / pps),
-                                        child: Container(
-                                          height: 26,
-                                          width: effectiveWidth,
-                                          color: CutFlowColors.bgCanvas,
-                                          child: CustomPaint(
-                                            painter: _RulerPainter(
-                                              totalSeconds: rulerSeconds,
-                                              pixelsPerSecond: pps,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      // Track Lanes
-                                      Expanded(
-                                        child: ListView.builder(
-                                          itemCount: tracks.length,
-                                          itemBuilder: (context, idx) {
-                                            final track = tracks[idx];
-                                            return Container(
-                                              height: trackHeight,
-                                              width: effectiveWidth,
-                                              decoration: BoxDecoration(
-                                                color: track.isHidden
-                                                    ? CutFlowColors.bgCanvas.withValues(alpha: 0.4)
-                                                    : (idx.isEven
-                                                        ? CutFlowColors.bgCanvas.withValues(alpha: 0.92)
-                                                        : CutFlowColors.bgPanel.withValues(alpha: 0.65)),
-                                                border: const Border(
-                                                  bottom: BorderSide(color: CutFlowColors.border),
-                                                ),
-                                              ),
-                                              child: Stack(
-                                                children: [
-                                                  for (final clip in track.clips)
-                                                    _TimelineClipTile(
-                                                      clip: clip,
+                            return SingleChildScrollView(
+                              controller: _hScroll,
+                              scrollDirection: Axis.horizontal,
+                              child: SizedBox(
+                                width: effectiveWidth,
+                                child: Stack(
+                                  children: [
+                                    Column(
+                                      children: [
+                                        // Scrubbable high-precision time ruler
+                                        GestureDetector(
+                                          onTapDown: (d) =>
+                                              ctrl.seek(d.localPosition.dx / pps),
+                                          onHorizontalDragUpdate: (d) =>
+                                              ctrl.seek(d.localPosition.dx / pps),
+                                          child: Container(
+                                            height: 28,
+                                            width: effectiveWidth,
+                                            color: CutFlowColors.bgCanvas,
+                                            child: Stack(
+                                              children: [
+                                                Positioned.fill(
+                                                  child: CustomPaint(
+                                                    painter: _RulerPainter(
+                                                      totalSeconds: rulerSeconds,
                                                       pixelsPerSecond: pps,
-                                                      trackHeight: trackHeight,
-                                                      baseColor: _trackColor(track.type),
-                                                      isSelected: ctrl.selectedClipId == clip.id,
-                                                      onSelect: () => ctrl.selectClip(clip.id),
-                                                      onMoveDelta: (dx) => ctrl.moveClip(
-                                                        clip.id,
-                                                        dx / pps,
-                                                      ),
-                                                      onTrimStartDelta: (dx) => ctrl.trimClipStart(
-                                                        clip.id,
-                                                        dx / pps,
-                                                      ),
-                                                      onTrimEndDelta: (dx) => ctrl.trimClipEnd(
-                                                        clip.id,
-                                                        dx / pps,
+                                                      scale: ctrl.timeScale,
+                                                    ),
+                                                  ),
+                                                ),
+                                                // Timeline Markers
+                                                for (final m in ctrl.project.markers)
+                                                  Positioned(
+                                                    left: (m.time * pps).clamp(0.0, effectiveWidth - 16),
+                                                    top: 2,
+                                                    child: GestureDetector(
+                                                      onTap: () => ctrl.seek(m.time),
+                                                      onSecondaryTap: () => ctrl.removeMarker(m.id),
+                                                      child: Tooltip(
+                                                        message:
+                                                            '${m.label} (${formatTimecode(m.time, scale: ctrl.timeScale)}) — Botão direito p/ remover',
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(
+                                                            horizontal: 4,
+                                                            vertical: 1,
+                                                          ),
+                                                          decoration: BoxDecoration(
+                                                            color: CutFlowColors.warning,
+                                                            borderRadius: BorderRadius.circular(4),
+                                                          ),
+                                                          child: Text(
+                                                            m.label,
+                                                            style: const TextStyle(
+                                                              fontSize: 8.5,
+                                                              fontWeight: FontWeight.w800,
+                                                              color: Colors.black,
+                                                            ),
+                                                          ),
+                                                        ),
                                                       ),
                                                     ),
-                                                ],
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-
-                                  // Glowing Cyan Playhead line
-                                  Positioned(
-                                    left: (ctrl.playhead * pps).clamp(0.0, effectiveWidth - 2),
-                                    top: 0,
-                                    bottom: 0,
-                                    child: IgnorePointer(
-                                      child: Column(
-                                        children: [
-                                          Container(
-                                            width: 12,
-                                            height: 12,
-                                            transform: Matrix4.translationValues(-5, 0, 0),
-                                            decoration: BoxDecoration(
-                                              color: CutFlowColors.accent,
-                                              shape: BoxShape.circle,
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: CutFlowColors.accent.withValues(alpha: 0.65),
-                                                  blurRadius: 8,
-                                                ),
+                                                  ),
                                               ],
                                             ),
                                           ),
-                                          Expanded(
-                                            child: Container(
-                                              width: 2,
-                                              color: CutFlowColors.accent,
-                                            ),
+                                        ),
+                                        // Track Lanes
+                                        Expanded(
+                                          child: ListView.builder(
+                                            itemCount: tracks.length,
+                                            itemBuilder: (context, idx) {
+                                              final track = tracks[idx];
+                                              return GestureDetector(
+                                                behavior: HitTestBehavior.translucent,
+                                                onSecondaryTapDown: (d) => _showTrackContextMenu(
+                                                  context,
+                                                  d.globalPosition,
+                                                  track,
+                                                  d.localPosition.dx / pps,
+                                                ),
+                                                child: Container(
+                                                  height: trackHeight,
+                                                  width: effectiveWidth,
+                                                  decoration: BoxDecoration(
+                                                    color: track.isHidden
+                                                        ? CutFlowColors.bgCanvas.withValues(alpha: 0.4)
+                                                        : (idx.isEven
+                                                            ? CutFlowColors.bgCanvas.withValues(alpha: 0.92)
+                                                            : CutFlowColors.bgPanel.withValues(alpha: 0.65)),
+                                                    border: const Border(
+                                                      bottom: BorderSide(color: CutFlowColors.border),
+                                                    ),
+                                                  ),
+                                                  child: Stack(
+                                                    children: [
+                                                      for (final clip in track.clips)
+                                                        _TimelineClipTile(
+                                                          clip: clip,
+                                                          pixelsPerSecond: pps,
+                                                          trackHeight: trackHeight,
+                                                          baseColor: _trackColor(track.type),
+                                                          isSelected: ctrl.selectedClipId == clip.id,
+                                                          onSelect: () => ctrl.selectClip(clip.id),
+                                                          onContextMenu: (pos) =>
+                                                              _showClipContextMenu(context, pos, clip),
+                                                          onMoveDelta: (dx) => ctrl.moveClip(
+                                                            clip.id,
+                                                            dx / pps,
+                                                          ),
+                                                          onTrimStartDelta: (dx) => ctrl.trimClipStart(
+                                                            clip.id,
+                                                            dx / pps,
+                                                          ),
+                                                          onTrimEndDelta: (dx) => ctrl.trimClipEnd(
+                                                            clip.id,
+                                                            dx / pps,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              );
+                                            },
                                           ),
-                                        ],
+                                        ),
+                                      ],
+                                    ),
+
+                                    // Glowing Cyan Playhead line
+                                    Positioned(
+                                      left: (ctrl.playhead * pps).clamp(0.0, effectiveWidth - 2),
+                                      top: 0,
+                                      bottom: 0,
+                                      child: IgnorePointer(
+                                        child: Column(
+                                          children: [
+                                            Container(
+                                              width: 12,
+                                              height: 12,
+                                              transform: Matrix4.translationValues(-5, 0, 0),
+                                              decoration: BoxDecoration(
+                                                color: CutFlowColors.accent,
+                                                shape: BoxShape.circle,
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: CutFlowColors.accent.withValues(alpha: 0.65),
+                                                    blurRadius: 8,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: Container(
+                                                width: 2,
+                                                color: CutFlowColors.accent,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ],
@@ -311,6 +571,45 @@ class _MultiTrackTimelineState extends State<MultiTrackTimeline> {
           ),
         );
       },
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.icon,
+    required this.label,
+    this.shortcut,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? shortcut;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = danger ? CutFlowColors.danger : CutFlowColors.textPrimary;
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: danger ? CutFlowColors.danger : CutFlowColors.accent),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(label, style: TextStyle(fontSize: 12.5, color: fg)),
+        ),
+        if (shortcut != null) ...[
+          const SizedBox(width: 12),
+          Text(
+            shortcut!,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontFamily: 'monospace',
+              color: CutFlowColors.textMuted,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -328,7 +627,7 @@ class _TimelineToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasSelection = controller.selectedClip != null;
     return Container(
-      height: 38,
+      height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       color: CutFlowColors.bgPanel,
       child: Row(
@@ -354,19 +653,35 @@ class _TimelineToolbar extends StatelessWidget {
                       }
                     },
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   _ToolChip(
                     icon: Icons.copy_rounded,
+                    label: compact ? '' : 'Copiar',
+                    tooltip: 'Copiar clipe (Ctrl+C)',
+                    enabled: hasSelection,
+                    onTap: controller.copySelectedClip,
+                  ),
+                  const SizedBox(width: 5),
+                  _ToolChip(
+                    icon: Icons.content_paste_rounded,
+                    label: compact ? '' : 'Colar',
+                    tooltip: 'Colar no playhead (Ctrl+V)',
+                    enabled: controller.hasClipboard,
+                    onTap: controller.pasteClipAtPlayhead,
+                  ),
+                  const SizedBox(width: 5),
+                  _ToolChip(
+                    icon: Icons.control_point_duplicate_rounded,
                     label: compact ? '' : 'Duplicar',
-                    tooltip: 'Duplicar clipe selecionado',
+                    tooltip: 'Duplicar clipe (Ctrl+D)',
                     enabled: hasSelection,
                     onTap: controller.duplicateSelectedClip,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   _ToolChip(
                     icon: Icons.delete_outline_rounded,
                     label: compact ? '' : 'Excluir',
-                    tooltip: 'Remover clipe selecionado',
+                    tooltip: 'Remover clipe (Del)',
                     enabled: hasSelection,
                     danger: true,
                     onTap: controller.deleteSelectedClip,
@@ -374,14 +689,14 @@ class _TimelineToolbar extends StatelessWidget {
                   const SizedBox(width: 4),
                   IconButton(
                     tooltip: 'Desfazer (Ctrl+Z)',
-                    iconSize: 18,
+                    iconSize: 17,
                     visualDensity: VisualDensity.compact,
                     onPressed: controller.canUndo ? controller.undo : null,
                     icon: const Icon(Icons.undo_rounded),
                   ),
                   IconButton(
                     tooltip: 'Refazer (Ctrl+Y)',
-                    iconSize: 18,
+                    iconSize: 17,
                     visualDensity: VisualDensity.compact,
                     onPressed: controller.canRedo ? controller.redo : null,
                     icon: const Icon(Icons.redo_rounded),
@@ -396,7 +711,14 @@ class _TimelineToolbar extends StatelessWidget {
                     active: controller.magneticSnap,
                     onTap: controller.toggleMagneticSnap,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
+                  _ToolChip(
+                    icon: Icons.flag_rounded,
+                    label: compact ? '' : 'Marcador',
+                    tooltip: 'Adicionar marcador na régua (M)',
+                    onTap: controller.addMarkerAtPlayhead,
+                  ),
+                  const SizedBox(width: 5),
                   PopupMenuButton<TrackType>(
                     tooltip: 'Adicionar nova pista',
                     onSelected: controller.addTrack,
@@ -425,6 +747,57 @@ class _TimelineToolbar extends StatelessWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 6),
+                  // Precision Time Scale Selector (1s, 0.1s, 0.01s, 1ms)
+                  PopupMenuButton<TimeScaleUnit>(
+                    tooltip: 'Precisão da régua (Segundos, Décimos, Milésimos)',
+                    onSelected: controller.setTimeScale,
+                    itemBuilder: (_) => TimeScaleUnit.values
+                        .map(
+                          (u) => PopupMenuItem(
+                            value: u,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  controller.timeScale == u
+                                      ? Icons.check_circle_rounded
+                                      : Icons.schedule_rounded,
+                                  size: 15,
+                                  color: controller.timeScale == u
+                                      ? CutFlowColors.accent
+                                      : CutFlowColors.textMuted,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(u.label, style: const TextStyle(fontSize: 12.5)),
+                              ],
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: CutFlowColors.accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: CutFlowColors.accent.withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.straighten_rounded, size: 13, color: CutFlowColors.accent),
+                          const SizedBox(width: 4),
+                          Text(
+                            controller.timeScale.shortLabel,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: CutFlowColors.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -434,9 +807,9 @@ class _TimelineToolbar extends StatelessWidget {
           SizedBox(
             width: compact ? 64 : 110,
             child: Slider(
-              value: controller.pixelsPerSecond,
+              value: controller.pixelsPerSecond.clamp(24.0, 1400.0),
               min: 24,
-              max: 160,
+              max: 1400,
               onChanged: controller.setTimelineZoom,
             ),
           ),
@@ -515,6 +888,7 @@ class _TimelineClipTile extends StatelessWidget {
     required this.baseColor,
     required this.isSelected,
     required this.onSelect,
+    required this.onContextMenu,
     required this.onMoveDelta,
     required this.onTrimStartDelta,
     required this.onTrimEndDelta,
@@ -526,6 +900,7 @@ class _TimelineClipTile extends StatelessWidget {
   final Color baseColor;
   final bool isSelected;
   final VoidCallback onSelect;
+  final ValueChanged<Offset> onContextMenu;
   final ValueChanged<double> onMoveDelta;
   final ValueChanged<double> onTrimStartDelta;
   final ValueChanged<double> onTrimEndDelta;
@@ -533,7 +908,7 @@ class _TimelineClipTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final left = clip.startTime * pixelsPerSecond;
-    final width = (clip.duration * pixelsPerSecond).clamp(26.0, 20000.0);
+    final width = (clip.duration * pixelsPerSecond).clamp(26.0, 200000.0);
 
     return Positioned(
       left: left,
@@ -542,13 +917,15 @@ class _TimelineClipTile extends StatelessWidget {
       height: trackHeight - 8,
       child: GestureDetector(
         onTap: onSelect,
+        onSecondaryTapDown: (d) => onContextMenu(d.globalPosition),
+        onLongPressStart: (d) => onContextMenu(d.globalPosition),
         onHorizontalDragUpdate: (d) {
           onSelect();
           onMoveDelta(d.delta.dx);
         },
         child: Container(
           decoration: BoxDecoration(
-            color: baseColor.withValues(alpha: isSelected ? 0.92 : 0.72),
+            color: baseColor.withValues(alpha: isSelected ? 0.94 : 0.74),
             borderRadius: BorderRadius.circular(7),
             border: Border.all(
               color: isSelected ? Colors.white : baseColor.withValues(alpha: 0.9),
@@ -579,7 +956,7 @@ class _TimelineClipTile extends StatelessWidget {
                   ),
                 ),
               ),
-              // Clip Body (with optional Waveform + Keyframe Diamonds)
+              // Clip Body (Waveform + Keyframes)
               Expanded(
                 child: Stack(
                   fit: StackFit.expand,
@@ -613,8 +990,9 @@ class _TimelineClipTile extends StatelessWidget {
                           ),
                           if (width > 70)
                             Text(
-                              '${clip.duration.toStringAsFixed(1)}s'
+                              '${clip.duration.toStringAsFixed(2)}s'
                               '${clip.speed != 1.0 ? ' • ${clip.speed.toStringAsFixed(1)}x' : ''}'
+                              '${clip.isReversed ? ' • Rev' : ''}'
                               '${clip.keyframes.isNotEmpty ? ' • ◆${clip.keyframes.length}' : ''}'
                               '${clip.isMuted ? ' • Mudo' : ''}',
                               maxLines: 1,
@@ -632,10 +1010,10 @@ class _TimelineClipTile extends StatelessWidget {
                       Positioned(
                         left: ((kf.time / (clip.duration > 0 ? clip.duration : 1))
                                 .clamp(0.0, 1.0) *
-                            (width - 24).clamp(4.0, 20000.0)),
+                            (width - 24).clamp(4.0, 200000.0)),
                         bottom: 2,
                         child: Transform.rotate(
-                          angle: 0.785398, // 45 deg diamond
+                          angle: 0.785398,
                           child: Container(
                             width: 7,
                             height: 7,
@@ -683,41 +1061,90 @@ class _RulerPainter extends CustomPainter {
   const _RulerPainter({
     required this.totalSeconds,
     required this.pixelsPerSecond,
+    required this.scale,
   });
 
   final double totalSeconds;
   final double pixelsPerSecond;
+  final TimeScaleUnit scale;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final tickPaint = Paint()
-      ..color = CutFlowColors.border
+    final majorPaint = Paint()
+      ..color = CutFlowColors.borderHighlight
       ..strokeWidth = 1;
+    final minorPaint = Paint()
+      ..color = CutFlowColors.border.withValues(alpha: 0.6)
+      ..strokeWidth = 0.8;
 
-    final step = pixelsPerSecond < 36 ? 2 : 1;
-    for (int s = 0; s <= totalSeconds.ceil(); s += step) {
-      final x = s * pixelsPerSecond;
-      canvas.drawLine(Offset(x, size.height - 9), Offset(x, size.height), tickPaint);
+    // Choose readable major/minor step based on pixelsPerSecond and selected scale
+    double majorStep;
+    int subdivisions;
+    if (pixelsPerSecond >= 900) {
+      majorStep = 0.05; // 50ms major, 10ms minor
+      subdivisions = 5;
+    } else if (pixelsPerSecond >= 450) {
+      majorStep = 0.1; // 100ms major, 20ms minor
+      subdivisions = 5;
+    } else if (pixelsPerSecond >= 160) {
+      majorStep = 0.5; // 0.5s major, 0.1s minor
+      subdivisions = 5;
+    } else if (pixelsPerSecond >= 42) {
+      majorStep = 1.0; // 1s major, 0.5s minor
+      subdivisions = 2;
+    } else {
+      majorStep = 2.0;
+      subdivisions = 2;
+    }
 
-      final tp = TextPainter(
-        text: TextSpan(
-          text: '${s}s',
-          style: const TextStyle(
-            color: CutFlowColors.textMuted,
-            fontSize: 10,
-            fontFamily: 'monospace',
+    final minorStep = majorStep / subdivisions;
+    final maxSteps = (totalSeconds / minorStep).ceil();
+
+    for (int i = 0; i <= maxSteps; i++) {
+      final t = i * minorStep;
+      final x = t * pixelsPerSecond;
+      if (x > size.width) break;
+
+      final isMajor = i % subdivisions == 0;
+      canvas.drawLine(
+        Offset(x, size.height - (isMajor ? 11 : 5)),
+        Offset(x, size.height),
+        isMajor ? majorPaint : minorPaint,
+      );
+
+      if (isMajor) {
+        final String label;
+        if (scale == TimeScaleUnit.milliseconds || majorStep < 0.1) {
+          label = '${(t * 1000).round()}ms';
+        } else if (scale == TimeScaleUnit.hundredths) {
+          label = '${t.toStringAsFixed(2)}s';
+        } else if (scale == TimeScaleUnit.tenths || majorStep < 1.0) {
+          label = '${t.toStringAsFixed(1)}s';
+        } else {
+          label = '${t.round()}s';
+        }
+
+        final tp = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: const TextStyle(
+              color: CutFlowColors.textMuted,
+              fontSize: 9.5,
+              fontFamily: 'monospace',
+            ),
           ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(x + 3, 4));
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(x + 3, 4));
+      }
     }
   }
 
   @override
   bool shouldRepaint(covariant _RulerPainter oldDelegate) =>
       oldDelegate.totalSeconds != totalSeconds ||
-      oldDelegate.pixelsPerSecond != pixelsPerSecond;
+      oldDelegate.pixelsPerSecond != pixelsPerSecond ||
+      oldDelegate.scale != scale;
 }
 
 class _WaveformPainter extends CustomPainter {

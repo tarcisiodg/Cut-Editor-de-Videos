@@ -7,6 +7,47 @@ String generateId() {
   return List.generate(12, (_) => chars[rnd.nextInt(chars.length)]).join();
 }
 
+enum TimeScaleUnit {
+  seconds('1s', 'Segundos (1s)', 1.0, 56.0),
+  tenths('0.1s', 'Décimos (0.1s)', 0.1, 220.0),
+  hundredths('0.01s', 'Centésimos (0.01s)', 0.01, 650.0),
+  milliseconds('1ms', 'Milésimos (0.001s)', 0.001, 1200.0);
+
+  const TimeScaleUnit(this.shortLabel, this.label, this.stepSeconds, this.defaultPps);
+  final String shortLabel;
+  final String label;
+  final double stepSeconds;
+  final double defaultPps;
+}
+
+class TimelineMarker {
+  const TimelineMarker({
+    required this.id,
+    required this.time,
+    required this.label,
+    this.colorHex = '#F59E0B',
+  });
+
+  final String id;
+  final double time;
+  final String label;
+  final String colorHex;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'time': time,
+        'label': label,
+        'colorHex': colorHex,
+      };
+
+  factory TimelineMarker.fromJson(Map<String, dynamic> json) => TimelineMarker(
+        id: json['id'] as String? ?? generateId(),
+        time: (json['time'] as num?)?.toDouble() ?? 0.0,
+        label: json['label'] as String? ?? 'Marcador',
+        colorHex: json['colorHex'] as String? ?? '#F59E0B',
+      );
+}
+
 enum AspectRatioPreset {
   landscape16x9('16:9', 'YouTube / Desktop', 16 / 9),
   portrait9x16('9:16', 'Reels / TikTok', 9 / 16),
@@ -354,6 +395,8 @@ class TimelineClip {
     this.isMuted = false,
     this.rotation = 0,
     this.flipHorizontal = false,
+    this.flipVertical = false,
+    this.isReversed = false,
     this.opacity = 1.0,
     this.scale = 1.0,
     this.posX = 0.5,
@@ -368,6 +411,11 @@ class TimelineClip {
     this.textColor = '#FFFFFF',
     this.backgroundColor = 'transparent',
     this.textAnimation = TextAnimationType.none,
+    this.fontBold = true,
+    this.fontItalic = false,
+    this.letterSpacing = 0.0,
+    this.textStroke = false,
+    this.textAlign = 'center',
     this.stickerIcon,
     this.demoColor = '#2563EB',
     this.keyframes = const [],
@@ -378,6 +426,8 @@ class TimelineClip {
     this.maskShape = MaskShape.none,
     this.audioFadeIn = 0.0,
     this.audioFadeOut = 0.0,
+    this.audioBass = 0.0,
+    this.audioTreble = 0.0,
     this.noiseReduction = false,
     this.waveform = const [],
     this.thumbnailUrl,
@@ -397,6 +447,8 @@ class TimelineClip {
   final bool isMuted;
   final int rotation; // 0, 90, 180, 270
   final bool flipHorizontal;
+  final bool flipVertical;
+  final bool isReversed;
   final double opacity;
   final double scale;
   final double posX; // 0.0 .. 1.0
@@ -413,6 +465,11 @@ class TimelineClip {
   final String textColor;
   final String backgroundColor;
   final TextAnimationType textAnimation;
+  final bool fontBold;
+  final bool fontItalic;
+  final double letterSpacing;
+  final bool textStroke;
+  final String textAlign; // 'left' | 'center' | 'right'
   final String? stickerIcon;
   final String demoColor;
 
@@ -425,6 +482,8 @@ class TimelineClip {
   final MaskShape maskShape;
   final double audioFadeIn;
   final double audioFadeOut;
+  final double audioBass; // -12..+12 dB
+  final double audioTreble; // -12..+12 dB
   final bool noiseReduction;
   final List<double> waveform;
   final String? thumbnailUrl;
@@ -503,6 +562,8 @@ class TimelineClip {
     bool? isMuted,
     int? rotation,
     bool? flipHorizontal,
+    bool? flipVertical,
+    bool? isReversed,
     double? opacity,
     double? scale,
     double? posX,
@@ -517,6 +578,11 @@ class TimelineClip {
     String? textColor,
     String? backgroundColor,
     TextAnimationType? textAnimation,
+    bool? fontBold,
+    bool? fontItalic,
+    double? letterSpacing,
+    bool? textStroke,
+    String? textAlign,
     String? stickerIcon,
     String? demoColor,
     List<ClipKeyframe>? keyframes,
@@ -527,6 +593,8 @@ class TimelineClip {
     MaskShape? maskShape,
     double? audioFadeIn,
     double? audioFadeOut,
+    double? audioBass,
+    double? audioTreble,
     bool? noiseReduction,
     List<double>? waveform,
     String? thumbnailUrl,
@@ -546,6 +614,8 @@ class TimelineClip {
       isMuted: isMuted ?? this.isMuted,
       rotation: rotation ?? this.rotation,
       flipHorizontal: flipHorizontal ?? this.flipHorizontal,
+      flipVertical: flipVertical ?? this.flipVertical,
+      isReversed: isReversed ?? this.isReversed,
       opacity: opacity ?? this.opacity,
       scale: scale ?? this.scale,
       posX: posX ?? this.posX,
@@ -560,6 +630,11 @@ class TimelineClip {
       textColor: textColor ?? this.textColor,
       backgroundColor: backgroundColor ?? this.backgroundColor,
       textAnimation: textAnimation ?? this.textAnimation,
+      fontBold: fontBold ?? this.fontBold,
+      fontItalic: fontItalic ?? this.fontItalic,
+      letterSpacing: letterSpacing ?? this.letterSpacing,
+      textStroke: textStroke ?? this.textStroke,
+      textAlign: textAlign ?? this.textAlign,
       stickerIcon: stickerIcon ?? this.stickerIcon,
       demoColor: demoColor ?? this.demoColor,
       keyframes: keyframes ?? this.keyframes,
@@ -570,6 +645,8 @@ class TimelineClip {
       maskShape: maskShape ?? this.maskShape,
       audioFadeIn: audioFadeIn ?? this.audioFadeIn,
       audioFadeOut: audioFadeOut ?? this.audioFadeOut,
+      audioBass: audioBass ?? this.audioBass,
+      audioTreble: audioTreble ?? this.audioTreble,
       noiseReduction: noiseReduction ?? this.noiseReduction,
       waveform: waveform ?? this.waveform,
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
@@ -591,6 +668,8 @@ class TimelineClip {
         'isMuted': isMuted,
         'rotation': rotation,
         'flipHorizontal': flipHorizontal,
+        'flipVertical': flipVertical,
+        'isReversed': isReversed,
         'opacity': opacity,
         'scale': scale,
         'posX': posX,
@@ -605,6 +684,11 @@ class TimelineClip {
         'textColor': textColor,
         'backgroundColor': backgroundColor,
         'textAnimation': textAnimation.code,
+        'fontBold': fontBold,
+        'fontItalic': fontItalic,
+        'letterSpacing': letterSpacing,
+        'textStroke': textStroke,
+        'textAlign': textAlign,
         'stickerIcon': stickerIcon,
         'demoColor': demoColor,
         'keyframes': keyframes.map((k) => k.toJson()).toList(),
@@ -615,6 +699,8 @@ class TimelineClip {
         'maskShape': maskShape.code,
         'audioFadeIn': audioFadeIn,
         'audioFadeOut': audioFadeOut,
+        'audioBass': audioBass,
+        'audioTreble': audioTreble,
         'noiseReduction': noiseReduction,
         'waveform': waveform,
         'thumbnailUrl': thumbnailUrl,
@@ -636,6 +722,8 @@ class TimelineClip {
       isMuted: json['isMuted'] as bool? ?? false,
       rotation: (json['rotation'] as num?)?.toInt() ?? 0,
       flipHorizontal: json['flipHorizontal'] as bool? ?? false,
+      flipVertical: json['flipVertical'] as bool? ?? false,
+      isReversed: json['isReversed'] as bool? ?? false,
       opacity: (json['opacity'] as num?)?.toDouble() ?? 1.0,
       scale: (json['scale'] as num?)?.toDouble() ?? 1.0,
       posX: (json['posX'] as num?)?.toDouble() ?? 0.5,
@@ -654,6 +742,11 @@ class TimelineClip {
       textAnimation: TextAnimationType.fromCode(
         json['textAnimation'] as String? ?? 'none',
       ),
+      fontBold: json['fontBold'] as bool? ?? true,
+      fontItalic: json['fontItalic'] as bool? ?? false,
+      letterSpacing: (json['letterSpacing'] as num?)?.toDouble() ?? 0.0,
+      textStroke: json['textStroke'] as bool? ?? false,
+      textAlign: json['textAlign'] as String? ?? 'center',
       stickerIcon: json['stickerIcon'] as String?,
       demoColor: json['demoColor'] as String? ?? '#2563EB',
       keyframes: (json['keyframes'] as List<dynamic>? ?? [])
@@ -666,6 +759,8 @@ class TimelineClip {
       maskShape: MaskShape.fromCode(json['maskShape'] as String? ?? 'none'),
       audioFadeIn: (json['audioFadeIn'] as num?)?.toDouble() ?? 0.0,
       audioFadeOut: (json['audioFadeOut'] as num?)?.toDouble() ?? 0.0,
+      audioBass: (json['audioBass'] as num?)?.toDouble() ?? 0.0,
+      audioTreble: (json['audioTreble'] as num?)?.toDouble() ?? 0.0,
       noiseReduction: json['noiseReduction'] as bool? ?? false,
       waveform: (json['waveform'] as List<dynamic>? ?? [])
           .map((e) => (e as num).toDouble())
@@ -776,6 +871,7 @@ class VideoProject {
     required this.aspectRatio,
     required this.tracks,
     required this.mediaBin,
+    this.markers = const [],
   });
 
   final String id;
@@ -783,6 +879,7 @@ class VideoProject {
   final AspectRatioPreset aspectRatio;
   final List<TimelineTrack> tracks;
   final List<MediaAsset> mediaBin;
+  final List<TimelineMarker> markers;
 
   double get totalDuration {
     double maxEnd = 0.0;
@@ -801,6 +898,7 @@ class VideoProject {
     AspectRatioPreset? aspectRatio,
     List<TimelineTrack>? tracks,
     List<MediaAsset>? mediaBin,
+    List<TimelineMarker>? markers,
   }) {
     return VideoProject(
       id: id ?? this.id,
@@ -808,6 +906,7 @@ class VideoProject {
       aspectRatio: aspectRatio ?? this.aspectRatio,
       tracks: tracks ?? this.tracks,
       mediaBin: mediaBin ?? this.mediaBin,
+      markers: markers ?? this.markers,
     );
   }
 
@@ -817,6 +916,7 @@ class VideoProject {
         'aspectRatio': aspectRatio.code,
         'tracks': tracks.map((t) => t.toJson()).toList(),
         'mediaBin': mediaBin.map((m) => m.toJson()).toList(),
+        'markers': markers.map((m) => m.toJson()).toList(),
       };
 
   factory VideoProject.fromJson(Map<String, dynamic> json) {
@@ -831,6 +931,9 @@ class VideoProject {
           .toList(),
       mediaBin: (json['mediaBin'] as List<dynamic>? ?? [])
           .map((e) => MediaAsset.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      markers: (json['markers'] as List<dynamic>? ?? [])
+          .map((e) => TimelineMarker.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }
@@ -848,10 +951,27 @@ Color parseHexColor(String hex, {Color fallback = Colors.white}) {
   return fallback;
 }
 
-String formatTimecode(double seconds) {
+String formatTimecode(
+  double seconds, {
+  TimeScaleUnit scale = TimeScaleUnit.seconds,
+}) {
   final clamped = seconds < 0 ? 0.0 : seconds;
   final mins = (clamped ~/ 60).toString().padLeft(2, '0');
   final secs = (clamped.floor() % 60).toString().padLeft(2, '0');
-  final frames = ((clamped - clamped.floor()) * 30).floor().toString().padLeft(2, '0');
-  return '$mins:$secs.$frames';
+  final frac = clamped - clamped.floor();
+
+  switch (scale) {
+    case TimeScaleUnit.milliseconds:
+      final ms = (frac * 1000).round().clamp(0, 999).toString().padLeft(3, '0');
+      return '$mins:$secs.$ms';
+    case TimeScaleUnit.hundredths:
+      final cs = (frac * 100).round().clamp(0, 99).toString().padLeft(2, '0');
+      return '$mins:$secs.$cs';
+    case TimeScaleUnit.tenths:
+      final ds = (frac * 10).floor().clamp(0, 9).toString();
+      return '$mins:$secs.$ds';
+    case TimeScaleUnit.seconds:
+      final frames = (frac * 30).floor().toString().padLeft(2, '0');
+      return '$mins:$secs:$frames';
+  }
 }
