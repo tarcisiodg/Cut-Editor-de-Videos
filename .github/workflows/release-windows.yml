@@ -47,7 +47,9 @@ jobs:
       - name: Install ffmpeg-static binary
         shell: pwsh
         run: |
-          npm install --prefix server
+          Push-Location server
+          npm install
+          Pop-Location
           New-Item -ItemType Directory -Force -Path dist\ffmpeg | Out-Null
           Copy-Item server\node_modules\ffmpeg-static\ffmpeg.exe dist\ffmpeg\ffmpeg.exe -Force
 
@@ -55,6 +57,7 @@ jobs:
         shell: pwsh
         working-directory: app
         run: |
+          flutter config --enable-windows-desktop
           flutter pub get
           flutter build windows --release --build-name=${{ steps.ver.outputs.version }}
 

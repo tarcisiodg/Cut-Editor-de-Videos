@@ -33,6 +33,10 @@ if ($NeedsSubst) {
 try {
   Push-Location (Join-Path $BuildRoot "app")
   flutter build windows --release --build-name=$Version
+  if ($LASTEXITCODE -ne 0) {
+    Pop-Location
+    throw "flutter build windows falhou (codigo $LASTEXITCODE)."
+  }
   Pop-Location
 } finally {
   if ($NeedsSubst) {
