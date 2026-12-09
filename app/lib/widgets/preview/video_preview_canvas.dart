@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../models/editor_models.dart';
 import '../../state/editor_controller.dart';
+import '../common/media_thumb_image.dart';
 
 IconData resolveStickerIcon(String? key) {
   switch (key) {
@@ -292,11 +293,7 @@ class _VideoClipStage extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (clip.thumbnailUrl != null && clip.thumbnailUrl!.isNotEmpty)
-              Image.network(
-                clip.thumbnailUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
+              buildMediaImage(clip.thumbnailUrl!, fit: BoxFit.contain),
             // Subtle animated motion circles so playback feels alive
             if (clip.thumbnailUrl == null || clip.thumbnailUrl!.isEmpty) ...[
               Positioned(
@@ -488,6 +485,24 @@ class _StickerOverlayWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final imageSrc = clip.thumbnailUrl ?? clip.localPath;
+    if (clip.stickerIcon == null && imageSrc != null && imageSrc.isNotEmpty) {
+      return Opacity(
+        opacity: clip.opacity.clamp(0.0, 1.0),
+        child: Transform.scale(
+          scale: clip.scale,
+          child: SizedBox(
+            width: 160,
+            height: 120,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: buildMediaImage(imageSrc, fit: BoxFit.contain),
+            ),
+          ),
+        ),
+      );
+    }
+
     final color = parseHexColor(clip.demoColor, fallback: CutFlowColors.warning);
     return Opacity(
       opacity: clip.opacity.clamp(0.0, 1.0),

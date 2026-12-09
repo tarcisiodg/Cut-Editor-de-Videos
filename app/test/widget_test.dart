@@ -100,7 +100,7 @@ void main() {
       await tester.pumpWidget(const CutFlowApp());
       expect(find.text('CutFlow Studio'), findsOneWidget);
 
-      await tester.tap(find.text('Abrir Projeto Demo'));
+      await tester.tap(find.text('Novo Projeto'));
       await tester.pumpAndSettle();
 
       expect(find.text('Exportar'), findsOneWidget);
@@ -108,13 +108,13 @@ void main() {
       expect(find.text('Cortar (S)'), findsOneWidget);
     });
 
-    testWidgets('Opens Demo Project in Mobile layout (390x844)', (tester) async {
+    testWidgets('Opens Project in Mobile layout (390x844)', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(const CutFlowApp());
-      await tester.tap(find.text('Abrir Projeto Demo'));
+      await tester.tap(find.text('Novo Projeto'));
       await tester.pumpAndSettle();
 
       expect(find.text('Exportar'), findsOneWidget);

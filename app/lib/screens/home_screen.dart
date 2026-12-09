@@ -147,28 +147,32 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           FilledButton.icon(
                             onPressed: () =>
-                                _openEditor(EditorController.createDemoProject()),
+                                _openEditor(EditorController.createEmptyProject()),
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: const Color(0xFF0B0D12),
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                             ),
-                            icon: const Icon(Icons.play_arrow_rounded),
+                            icon: const Icon(Icons.add_rounded),
                             label: const Text(
-                              'Abrir Projeto Demo',
+                              'Novo Projeto',
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
                           OutlinedButton.icon(
-                            onPressed: () =>
-                                _openEditor(EditorController.createEmptyProject()),
+                            onPressed: () => _openEditor(
+                              EditorController.createEmptyProject(
+                                name: 'Reels / TikTok 9:16',
+                                aspectRatio: AspectRatioPreset.portrait9x16,
+                              ),
+                            ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Colors.white,
                               side: const BorderSide(color: Colors.white54),
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                             ),
-                            icon: const Icon(Icons.add_rounded),
-                            label: const Text('Projeto em Branco'),
+                            icon: const Icon(Icons.smartphone_rounded),
+                            label: const Text('Novo Reels / TikTok (9:16)'),
                           ),
                         ],
                       ),
@@ -231,31 +235,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   },
                 ),
-                const SizedBox(height: 24),
-
-                // Templates Prontos
-                const Text(
-                  'Templates Prontos',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    ActionChip(
-                      avatar: const Icon(Icons.bolt_rounded, size: 16, color: CutFlowColors.trackText),
-                      label: const Text('Reels Viral 9:16'),
-                      onPressed: () => _openEditor(EditorController.createReelsTemplate()),
-                    ),
-                    ActionChip(
-                      avatar: const Icon(Icons.campaign_rounded, size: 16, color: CutFlowColors.accent),
-                      label: const Text('Anúncio Dinâmico 1:1'),
-                      onPressed: () => _openEditor(EditorController.createPromoTemplate()),
-                    ),
-                  ],
-                ),
-
                 if (_savedProjects.isNotEmpty) ...[
                   const SizedBox(height: 26),
                   const Text(

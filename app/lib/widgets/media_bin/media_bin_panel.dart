@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../models/editor_models.dart';
+import '../../services/local_ffmpeg_service.dart';
 import '../../services/render_api_client.dart';
 import '../../state/editor_controller.dart';
+import '../common/media_thumb_image.dart';
 import '../preview/video_preview_canvas.dart';
 
 class MediaBinPanel extends StatefulWidget {
@@ -51,6 +53,36 @@ class _MediaBinPanelState extends State<MediaBinPanel>
   }
 
   Future<void> _handleImportMedia() async {
+    // 1. Desktop (Windows): Real native File Explorer multi-select dialog + local FFmpeg analysis
+    if (LocalFfmpegService.isSupportedPlatform) {
+      setState(() => _uploading = true);
+      try {
+        final paths = await LocalFfmpegService.pickLocalMediaFiles();
+        if (!mounted) return;
+        if (paths.isEmpty) return;
+
+        for (final path in paths) {
+          final info = await LocalFfmpegService.analyzeLocalMedia(path);
+          if (!mounted) return;
+          widget.controller.addAnalyzedLocalMedia(info);
+        }
+        widget.onItemAdded?.call();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              paths.length == 1
+                  ? 'Mídia importada e adicionada na timeline!'
+                  : '${paths.length} mídias importadas na timeline!',
+            ),
+          ),
+        );
+      } finally {
+        if (mounted) setState(() => _uploading = false);
+      }
+      return;
+    }
+
+    // 2. Web: Native browser file picker + upload to FFmpeg backend
     final api = RenderApiClient();
     if (api.supportsWebFilePicker) {
       setState(() => _uploading = true);
@@ -74,6 +106,8 @@ class _MediaBinPanelState extends State<MediaBinPanel>
       }
       return;
     }
+
+    // 3. Fallback manual dialog
     await _showImportLocalDialog();
   }
 
@@ -367,7 +401,48 @@ class _MediaBinPanelState extends State<MediaBinPanel>
                           ),
                         ),
                         Expanded(
-                          child: GridView.builder(
+                          child: mediaBin.isEmpty
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(20),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(14),
+                                          decoration: BoxDecoration(
+                                            color: CutFlowColors.bgCard,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: CutFlowColors.border),
+                                          ),
+                                          child: const Icon(
+                                            Icons.video_library_outlined,
+                                            size: 28,
+                                            color: CutFlowColors.accent,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        const Text(
+                                          'Sua biblioteca está vazia',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        const Text(
+                                          'Clique em "Importar Mídia" acima para escolher vídeos, áudios ou imagens do seu computador.',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: CutFlowColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : GridView.builder(
                             padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
                             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
@@ -411,13 +486,9 @@ class _MediaBinPanelState extends State<MediaBinPanel>
                                           child: Stack(
                                             fit: StackFit.expand,
                                             children: [
-                                              if (item.thumbnailUrl != null)
-                                                Image.network(
-                                                  item.thumbnailUrl!,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder: (_, _, _) =>
-                                                      const SizedBox.shrink(),
-                                                ),
+                                              if (item.thumbnailUrl != null &&
+                                                  item.thumbnailUrl!.isNotEmpty)
+                                                buildMediaImage(item.thumbnailUrl!),
                                               Center(
                                                 child: Container(
                                                   padding: const EdgeInsets.all(7),

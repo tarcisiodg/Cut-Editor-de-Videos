@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/editor_models.dart';
+import '../services/local_ffmpeg_service.dart';
 import '../services/render_api_client.dart';
 
 class EditorController extends ChangeNotifier {
   EditorController({VideoProject? initialProject})
-      : _project = initialProject ?? createDemoProject();
+      : _project = initialProject ?? createEmptyProject();
 
   VideoProject _project;
   String? _selectedClipId;
@@ -42,58 +43,7 @@ class EditorController extends ChangeNotifier {
     return null;
   }
 
-  static List<MediaAsset> defaultStockMedia() {
-    return const [
-      MediaAsset(
-        id: 'stock_intro',
-        name: 'Abertura Neon',
-        type: TrackType.video,
-        duration: 4.5,
-        demoColor: '#2563EB',
-        subtitle: '1080p • 30fps',
-      ),
-      MediaAsset(
-        id: 'stock_city',
-        name: 'Cidade Noturna',
-        type: TrackType.video,
-        duration: 5.0,
-        demoColor: '#7C3AED',
-        subtitle: '1080p • 60fps',
-      ),
-      MediaAsset(
-        id: 'stock_sunset',
-        name: 'Pôr do Sol',
-        type: TrackType.video,
-        duration: 4.0,
-        demoColor: '#EA580C',
-        subtitle: '4K • 30fps',
-      ),
-      MediaAsset(
-        id: 'stock_nature',
-        name: 'Floresta Drone',
-        type: TrackType.video,
-        duration: 6.0,
-        demoColor: '#059669',
-        subtitle: '1080p • 30fps',
-      ),
-      MediaAsset(
-        id: 'stock_beat',
-        name: 'Lo-Fi Beat Studio',
-        type: TrackType.audio,
-        duration: 12.0,
-        demoColor: '#10B981',
-        subtitle: 'Áudio • 128 BPM',
-      ),
-      MediaAsset(
-        id: 'stock_sfx',
-        name: 'Whoosh Transição',
-        type: TrackType.audio,
-        duration: 1.5,
-        demoColor: '#14B8A6',
-        subtitle: 'Efeito Sonoro',
-      ),
-    ];
-  }
+  static List<MediaAsset> defaultStockMedia() => const [];
 
   static VideoProject createEmptyProject({
     String name = 'Novo Projeto',
@@ -571,6 +521,34 @@ class EditorController extends ChangeNotifier {
       mediaBin: [asset, ..._project.mediaBin],
     );
 
+    if (addToTimelineImmediately) {
+      _insertMediaAssetWithoutUndo(asset);
+    }
+    notifyListeners();
+  }
+
+  void addAnalyzedLocalMedia(
+    LocalMediaInfo info, {
+    bool addToTimelineImmediately = true,
+  }) {
+    final asset = MediaAsset(
+      id: generateId(),
+      name: info.name,
+      type: info.type,
+      duration: info.duration,
+      localPath: info.localPath,
+      thumbnailUrl: info.thumbnailPath,
+      waveform: info.waveform,
+      demoColor: info.type == TrackType.audio
+          ? '#10B981'
+          : info.type == TrackType.image
+              ? '#8B5CF6'
+              : '#3B82F6',
+      subtitle: '${info.duration.toStringAsFixed(1)}s • Local',
+    );
+
+    _pushUndo();
+    _project = _project.copyWith(mediaBin: [asset, ..._project.mediaBin]);
     if (addToTimelineImmediately) {
       _insertMediaAssetWithoutUndo(asset);
     }

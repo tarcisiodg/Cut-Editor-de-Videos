@@ -1,5 +1,5 @@
 /// Versão atual do aplicativo (mantenha sincronizada com pubspec.yaml e tags Git).
-const String kAppVersion = '1.2.0';
+const String kAppVersion = '1.3.0';
 
 /// Repositório GitHub usado pelo Auto-Updater (formato: "usuario/repositorio").
 /// Altere para o seu repositório GitHub antes de publicar o instalador.
